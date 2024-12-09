@@ -15,14 +15,18 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.animation import FuncAnimation
 import threading
 import automation1 as a1
-from Test import straightness_flatness
-from Logger import TextLogger
 import socket
 import gc
 import time
 import json
 import ctypes
 import queue
+
+from Test import straightness_flatness
+
+sys.path.append(r"K:\10. Released Software\Systems Manufacturing Support\Shared")
+sys.path.append(r"C:\Users\tbates\Python\shared")
+from Logger import TextLogger
 
 rawforward = []
 

@@ -8,14 +8,17 @@ from collections import deque
 import numpy as np
 import serial.tools.list_ports
 import matplotlib.pyplot as plt
-from Logger import TextLogger
-from Serial import serial_com
 import socket
 import gc
 import sys
 
 from AerotechPDF import aerotech_PDF
 from AerotechDataCal import data_and_cal
+
+sys.path.append(r"K:\10. Released Software\Systems Manufacturing Support\Shared")
+sys.path.append(r"C:\Users\tbates\Python\shared")
+from Logger import TextLogger
+from Serial import serial_com
 
 class straightness_flatness():
     """
