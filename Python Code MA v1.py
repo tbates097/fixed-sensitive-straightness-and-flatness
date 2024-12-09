@@ -22,7 +22,7 @@ for p in ports:
 
 
 # Define the serial interface specifications 
-port = 'COM3' # Adjust to your specific port
+port = 'COM4' # Adjust to your specific port
 baudrate = 4800 
 bytesize = serial.SEVENBITS 
 parity = serial.PARITY_EVEN 
@@ -55,6 +55,7 @@ all_data_sets = [] # List to store all sets of data
 
 
 def send_command(order):
+    print(f'Order: {order}')
     try:
         # Initialize the serial connection 
         ser = serial.Serial(port, baudrate, bytesize, parity, stopbits, timeout) 
@@ -93,7 +94,7 @@ def read_serial_data():
             command = "?\r".encode('ascii')
             ser.write(command) # Send command with <CR> 
             response = ser.readline().decode('ascii').strip() 
-            
+            print(f'Response: {response}')
             if response:
                 if response.startswith("ERR"):
                     print(f"Device Error: {response}")

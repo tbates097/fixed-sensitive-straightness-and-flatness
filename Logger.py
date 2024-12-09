@@ -1,5 +1,12 @@
 # -*- coding: utf-8 -*-
 """
+Created on Fri Oct 11 09:11:44 2024
+
+@author: TBates
+"""
+
+# -*- coding: utf-8 -*-
+"""
 Created on Mon Jun 17 08:47:56 2024
 
 @author: tbates
