@@ -76,9 +76,10 @@ class aerotech_PDF():
         title_font = fm.FontProperties(family='Times New Roman', size=12, weight='bold')
         label_font = fm.FontProperties(family='Times New Roman', size=10, style='italic')
         #plt.rcParams.update({'font.size': 10})
-        fig, ax1, ax2, ax3, ax4 = AerotechFormat.makeTemplate()
+        fig, axes = AerotechFormat.makeTemplate(num_plots=1)
+        ax_logo, ax1, ax3, ax4, ax5 = axes  # Unpack all axes
         
-        ax1 = plt.subplot2grid((19, 3),(3,0), rowspan = 8, colspan = 3,)
+        #ax1 = plt.subplot2grid((19, 3),(3,0), rowspan = 8, colspan = 3,)
         plt.title('Accuracy', fontproperties=title_font)
     
         #Accuracy plot
@@ -95,10 +96,10 @@ class aerotech_PDF():
         #Results Text Box
         if self.units == "deg":
             if self.test_type != "Bidirectional":
-                ax2.text(0.02,.8, 'Accuracy: {} arcsec'.format(round(self.pk_pk,3)), color = 'black', size = 8.5)
+                ax3.text(0.02,.8, 'Accuracy: {} arcsec'.format(round(self.pk_pk,3)), color = 'black', size = 8.5)
             else:
-                ax2.text(0.02,.8, 'Accuracy: {} arcsec'.format(round(self.pk_pk,3)), color = 'black', size = 8.5)
-                ax2.text(0.02,.725, 'Repeat: {} arcsec'.format(round(self.rep,3)), color = 'black', size = 8.5)    
+                ax3.text(0.02,.8, 'Accuracy: {} arcsec'.format(round(self.pk_pk,3)), color = 'black', size = 8.5)
+                ax3.text(0.02,.725, 'Repeat: {} arcsec'.format(round(self.rep,3)), color = 'black', size = 8.5)    
         else:
             if self.test_type != "Bidirectional":
                 if self.units == 'mm':
@@ -108,7 +109,7 @@ class aerotech_PDF():
                     radius = self.dia / 2
                     linear_pk_pk = ((self.pk_pk / 360) * ((2 * math.pi) * (radius))) / 25.4
                 #ax2.text(0.02,.725, '          {} {}'.format(round(self.pk_pk,6),self.units), color = 'black', size = 8.5)
-                ax2.text(0.02,.8, 'Accuracy: {} arcsec ({} {})'.format(round(self.pk_pk,3),round(linear_pk_pk,8),self.units), color = 'black', size = 8.5)
+                ax3.text(0.02,.8, 'Accuracy: {} arcsec ({} {})'.format(round(self.pk_pk,3),round(linear_pk_pk,8),self.units), color = 'black', size = 8.5)
             else:
                 if self.units == 'mm':
                     radius = self.dia / 2
@@ -119,16 +120,16 @@ class aerotech_PDF():
                     linear_pk_pk = ((self.pk_pk / 360) * ((2 * math.pi) * (radius))) / 25.4
                     linear_rep = ((self.rep / 360) * ((2 * math.pi) * (radius))) / 25.4
                 #ax2.text(0.02,.725, '          {} {}'.format(str(round(self.pk_pk,6)),self.units), color = 'black', size = 8.5)
-                ax2.text(0.02,.8, 'Accuracy: {} arcsec ({} {})'.format(round(self.pk_pk,3),round(linear_pk_pk,8),self.units), color = 'black', size = 8.5)
+                ax3.text(0.02,.8, 'Accuracy: {} arcsec ({} {})'.format(round(self.pk_pk,3),round(linear_pk_pk,8),self.units), color = 'black', size = 8.5)
                 #ax2.text(0.02,.725, 'Repeatability: {} {}'.format(str(round(self.rep,6)),self.units), color = 'black', size = 8.5)
-                ax2.text(0.02,.725, 'Repeat: {} arcsec ({} {})'.format(round(self.rep,3),round(linear_rep,8),self.units), color = 'black', size = 8.5)
+                ax3.text(0.02,.725, 'Repeat: {} arcsec ({} {})'.format(round(self.rep,3),round(linear_rep,8),self.units), color = 'black', size = 8.5)
         #Comments Text Box
-        ax3.text(0.02, .8, 'System Serial Number: {}'.format(str(self.sys_serial) + '-' + str(self.axis)), color = 'black', size = 9)
-        ax3.text(0.02, .725, 'Stage Serial Number: {}'.format(self.st_serial), color = 'black', size = 9)
-        ax3.text(0.02, .65, 'Stage: {}'.format(self.stage_type),color='black',size=9)
-        ax3.text(0.02, .575, 'Date: {} {}'.format(self.current_date,self.current_time), color = 'black', size= 9)
-        ax3.text(0.02, .500, 'Operator: {}'.format(self.oper), color = 'black', size= 9)
-        ax3.text(0.02, .275, 'Comments: {}'.format(self.comments), color = 'black', size = 10, verticalalignment = 'top')
+        ax4.text(0.02, .8, 'System Serial Number: {}'.format(str(self.sys_serial) + '-' + str(self.axis)), color = 'black', size = 9)
+        ax4.text(0.02, .725, 'Stage Serial Number: {}'.format(self.st_serial), color = 'black', size = 9)
+        ax4.text(0.02, .65, 'Stage: {}'.format(self.stage_type),color='black',size=9)
+        ax4.text(0.02, .575, 'Date: {} {}'.format(self.current_date,self.current_time), color = 'black', size= 9)
+        ax4.text(0.02, .500, 'Operator: {}'.format(self.oper), color = 'black', size= 9)
+        ax4.text(0.02, .275, 'Comments: {}'.format(self.comments), color = 'black', size = 10, verticalalignment = 'top')
 
         if self.is_cal:
             pdf_cal = 'Calibrated'
@@ -137,13 +138,13 @@ class aerotech_PDF():
 
         #Test Conditions Text Box
         degree_sign = u'\N{DEGREE SIGN}'
-        ax4.text(.02, .8, 'Temperature: {} {}C'.format(self.temp, degree_sign), color = 'black', size = 9)
-        ax4.text(.02, .725, 'Calibration Status: {}'.format(pdf_cal),color='black',size=9)
-        ax4.text(.02, .65, 'Step Size: {} {}'.format(round(self.step_size,6),self.units), color = 'black', size = 9)
-        ax4.text(.02, .575, 'Travel: {} {}'.format(round(self.travel,6), self.units), color = 'black', size = 9)
-        ax4.text(.02, .500, 'Start Position: {} {}'.format(self.start_pos, self.units), color = 'black', size = 9)
+        ax5.text(.02, .8, 'Temperature: {} {}C'.format(self.temp, degree_sign), color = 'black', size = 9)
+        ax5.text(.02, .725, 'Calibration Status: {}'.format(pdf_cal),color='black',size=9)
+        ax5.text(.02, .65, 'Step Size: {} {}'.format(round(self.step_size,6),self.units), color = 'black', size = 9)
+        ax5.text(.02, .575, 'Travel: {} {}'.format(round(self.travel,6), self.units), color = 'black', size = 9)
+        ax5.text(.02, .500, 'Start Position: {} {}'.format(self.start_pos, self.units), color = 'black', size = 9)
         if self.units != 'deg':
-            ax4.text(.02, 0.425, 'Working Diameter: {} mm'.format(self.dia), color = 'black', size = 9)
+            ax5.text(.02, 0.425, 'Working Diameter: {} mm'.format(self.dia), color = 'black', size = 9)
 
         if self.is_cal:
             output_file = str(self.sys_serial + '-' + self.axis + "_Verification.pdf")
