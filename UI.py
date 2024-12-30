@@ -15,8 +15,6 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.animation import FuncAnimation
 import threading
 import automation1 as a1
-from PlanarDLTest import Planar_DL
-from Logger import TextLogger
 import socket
 import gc
 import time
@@ -24,20 +22,24 @@ import json
 import ctypes
 import queue
 
+from Test import straightness_flatness
+
+sys.path.append(r"K:\10. Released Software\Systems Manufacturing Support\Shared")
+sys.path.append(r"C:\Users\tbates\Python\shared")
+from Logger import TextLogger
+
 rawforward = []
-rawreverse = []
 
 plot_mean = 0
 
 clientsocket = None
 # Initialize global variables and states
 # Create separate queues for forward and reverse data
-forward_queue = queue.Queue()
-reverse_queue = queue.Queue()
+forward_queue = queue.Queue(maxsize=2)
 # Global lists to accumulate data
 forwarddata = []
-reversedata = []
-
+feedback = []
+forward = []
 clientsocket = None
 plot_thread = None
 server_ready_event = threading.Event()
@@ -55,18 +57,52 @@ server_running = True  # Add a global flag to control server loop
 USER_DATA_FILE = os.path.join(os.getcwd(), "user_data.json")
 
 def save_user_inputs(data):
-    """Save user inputs to a JSON file."""
+    """
+    Save user inputs to a JSON file.
+
+    Args:
+        data (dict): Dictionary containing user inputs.
+    """
+    # Open the file in write mode
     with open(USER_DATA_FILE, 'w') as f:
+        # Dump the data to the file as a JSON
         json.dump(data, f)
 
 def load_user_inputs():
-    """Load user inputs from a JSON file."""
+    """
+    Load user inputs from a JSON file.
+
+    This function reads the contents of the user data JSON file and returns it as a dictionary.
+    If the file does not exist, an empty dictionary is returned.
+
+    Returns:
+        dict: A dictionary containing user inputs.
+    """
     if os.path.exists(USER_DATA_FILE):
         with open(USER_DATA_FILE, 'r') as f:
             return json.load(f)
     return {}
 
 def UI():
+
+    """
+    Initializes the user interface for the Straightness and Flatness Testing application.
+
+    This function sets up a Tkinter window with various input fields, buttons, and frames
+    for user interaction. It configures the window dimensions, loads stored user inputs,
+    and defines the layout for the UI elements. The UI allows users to input test parameters,
+    select test types, and execute calibration tests.
+
+    Global Variables:
+    ani, ani1, ani2 : Animations for live plotting.
+    window          : The main Tkinter window.
+    ax              : Matplotlib axis for plotting.
+    queue           : Queue for managing data flow.
+
+    The function also attaches various event handlers for UI interactions and manages
+    server communication for data handling during tests.
+    """
+
     global ani,ani1,ani2, window, ax, queue
     
     # Load stored user inputs
@@ -100,7 +136,13 @@ def UI():
     # Set window size and position
     window.geometry(f"{window_width}x{window_height}+{x_cordinate}+{y_cordinate}")
     
-    input_frame_width = 400
+    # Configure the main window with a 2x2 grid layout to place three frames
+    window.grid_rowconfigure(0, weight=1)
+    window.grid_rowconfigure(1, weight=1)
+    window.grid_columnconfigure(0, weight=0)
+    window.grid_columnconfigure(1, weight=1)
+    
+    input_frame_width = 600
     input_frame_height = 800
     
     input_frame = tk.Frame(master=window, width=input_frame_width, height=input_frame_height)
@@ -108,7 +150,7 @@ def UI():
     input_frame.grid_propagate(False)
     
     # Configure columns and rows
-    input_frame.columnconfigure([0, 1, 2, 3], weight=1, minsize=700 / 4, uniform='column')
+    input_frame.columnconfigure([0, 1, 2], weight=1, minsize=700 / 4, uniform='column')
     input_frame.rowconfigure([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], weight=1, minsize=1)
 
     # Define row indices
@@ -131,19 +173,18 @@ def UI():
     input_frame.rowconfigure(input_frame.out_row, minsize=4)
 
     # Create horizontal separators
-    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h1_row, column=0, columnspan=4, sticky='ew')
-    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h2_row, column=0, columnspan=4, sticky='ew')
-    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h3_row, column=0, columnspan=4, sticky='ew')
-    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h4_row, column=0, columnspan=4, sticky='ew')
+    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h1_row, column=0, columnspan=3, sticky='ew')
+    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h2_row, column=0, columnspan=3, sticky='ew')
+    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h3_row, column=0, columnspan=3, sticky='ew')
+    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h4_row, column=0, columnspan=3, sticky='ew')
 
     # Adjust column weights so the vertical separator aligns correctly
-    input_frame.columnconfigure(3, weight=1)
-    input_frame.columnconfigure(4, weight=1)
+    input_frame.columnconfigure(1, weight=1)
+    input_frame.columnconfigure(2, weight=1)
     
     # Add the vertical separator to the frame
-    ttk.Separator(master=window, orient='vertical').grid(row=input_frame.h1_row, column=4, rowspan=14, sticky='nsw', pady=(4, 0))
-    # Add the vertical separator to the frame
-    ttk.Separator(master=window, orient='vertical').grid(row=input_frame.h1_row, column=4, rowspan=14, sticky='nsw', pady=(7, 0))
+    #ttk.Separator(master=window, orient='vertical').grid(row=0, column=1, rowspan=2, sticky='nsew', pady=(4, 0))
+    
     
     # Load stored data or set defaults
     axis_value = stored_data.get("axis_name", "X")
@@ -154,7 +195,9 @@ def UI():
     stage_value = stored_data.get("part_number", '"Part Number"')
     comm_value = stored_data.get("comments", "")
     
-    
+    '''
+    # TEXT WIDGET FRAME
+    '''
     
     # Create the frame without fixed width and height
     text_frame = tk.Frame(master=window)
@@ -185,34 +228,40 @@ def UI():
     
     def start_test():
         """
-        Starts the rotary calibration test. Initializes required data and disables the run button.
+        Starts the rotary calibration test. This function clears previous data, 
+        disables the run button, starts the server, initializes the plot, and 
+        checks server readiness without blocking the GUI.
         """
-        global rawforward, rawreverse, forwarddata, reversedata, test_thread
-    
-        # Clear data
-        rawforward, rawreverse = [], []
-        forwarddata, reversedata = [], []
-    
-        # Disable the Run button during the test
+        global rawforward, forwarddata, test_thread
+
+        # Clear previous test data
+        rawforward = []
+        forwarddata = []
+
+        # Disable the Run button to prevent multiple test starts
         btn_run.config(state=tk.DISABLED)
-        
+
+        # Start the server to handle data communication
         start_server()
-    
+
         # Ensure the plot is initialized only once
         global is_plot_running
         if not is_plot_running:
             is_plot_running = True
-            # Start the plot in the main thread
+            # Start the live plot in the main thread
             live_plot()
-            
-        # Check server readiness without blocking the GUI
+
+        # Check server readiness and start test thread if ready, non-blocking
         window.after(100, check_server_ready)
     
     def check_server_ready():
         """
         Checks if the server is ready without blocking the GUI.
         If the server is ready, starts the test thread.
+        This function is called after starting the server and is non-blocking.
+        It continuously checks the server readiness event until it is set.
         """
+        # Check if the server is ready
         if server_ready_event.is_set():
             # Start the test thread if the server is ready
             start_test_thread()
@@ -223,6 +272,11 @@ def UI():
     def start_test_thread():
         """
         Starts the test thread for running the rotary calibration test.
+        
+        This function is called once the server is ready and the live plot is initialized.
+        It starts a new thread to run the test, allowing the GUI to remain responsive.
+        The test thread is set as a daemon, allowing it to exit cleanly when the main
+        thread exits.
         """
         global test_thread
         test_thread = threading.Thread(target=run_test, daemon=True)
@@ -231,17 +285,29 @@ def UI():
     
     def start_plot_thread():
         """
-        Starts a thread for handling live plot updates. Ensures that only one plot thread is running at a time.
+        Start a separate thread for handling live plot updates.
+
+        This function ensures that only one plot thread is running at a time
+        by checking the 'is_plot_running' flag. If the plot is not currently
+        running, it initializes and starts a new thread with the target function
+        'live_plot'. The thread is set as a daemon to ensure it does not block
+        program exit.
         """
         global plot_thread, is_plot_running
+        
+        # Check if the plot is already running
         if not is_plot_running:
+            # Set the flag to indicate plot is running
             is_plot_running = True
+            # Create and start a new thread for live plotting
             plot_thread = threading.Thread(target=live_plot, daemon=True)
-            plot_thread.start()      
+            plot_thread.start()
     
     def live_plot():
         """
         Function to handle live plotting. Sets up the plot, initializes the animation, and manages updates from a queue.
+
+        The live plot is updated from a queue that is populated with data from the server thread. The plot is updated every 1000ms.
         """
         global ani, forward_line, reverse_line, canvas, fig, ax
     
@@ -258,19 +324,31 @@ def UI():
         fig, ax = plt.subplots()
         ax.set_facecolor("white")
         ax.set_xlabel("Position", fontdict=label_font, color=label_color)
-        ax.set_ylabel("Accuracy", fontdict=label_font, color=label_color)
-        ax.set_title("Live Plot of Position vs Accuracy", fontdict=title_font)
+        ax.set_ylabel(f"{test_type}", fontdict=label_font, color=label_color)
+        ax.set_title(f"{test_type}", fontdict=title_font)
     
         # Initialize the line objects for forward and reverse data
         forward_line, = ax.plot([], [], 'b-o', label='Forward')
-        reverse_line, = ax.plot([], [], 'r-x', label='Reverse')
     
         # Set font size for tick labels
         ax.tick_params(axis='both', which='major', labelsize=tick_font['size'])
+        
+        # PLOT FRAMES
+        plot_frame_width = 700
+        plot_frame_height = 600
     
+        # Remove width and height, and grid_propagate(False)
+        plot_frame = tk.Frame(master=window, width=plot_frame_width, height=plot_frame_height)
+        plot_frame.grid(row=0, column=1, columnspan=2, sticky='nsew')
+        plot_frame.grid_propagate(False)
+        
+        # Configure the frames to expand
+        plot_frame.grid_rowconfigure(0, weight=1)
+        plot_frame.grid_columnconfigure(0, weight=1)
+        
         # Create a new canvas for the plot and add it to the Tkinter widget
-        canvas = FigureCanvasTkAgg(fig, master=window)
-        canvas.get_tk_widget().grid(row=0, column=4, rowspan=21, columnspan=3, padx=1, pady=(13, 0), sticky='nsew')
+        canvas = FigureCanvasTkAgg(fig, master=plot_frame)
+        canvas.get_tk_widget().grid(row=0, column=0, padx=0, pady=(10, 0), sticky='nsew')
         ax.grid(False)
     
         # Add legend
@@ -279,32 +357,34 @@ def UI():
         def update_plot(frame):
             """
             Update function for the animation. Fetches data from the queues and updates the plot.
+
+            This function is called by the FuncAnimation for each frame update. It fetches data from the forward_queue
+            and updates the plot. If both feedback and data queues have data, the plot is updated with the new data.
             """
             # Debug: Log update calls
             #print("Updating plot...")
     
-            # Get forward data from the queue
-            if not forward_queue.empty():
-                xforward, yforward = forward_queue.get()
-                forward_line.set_data(xforward, yforward)  # Update line data
+            while not forward_queue.empty():
+                feedback, data = forward_queue.get()
+                if feedback and data:  # Ensure both lists have data
+                    # Update the line objects with the new data
+                    forward_line.set_data(feedback, data)
     
-            # Get reverse data from the queue
-            if not reverse_queue.empty():
-                xreverse, yreverse = reverse_queue.get()
-                reverse_line.set_data(xreverse, yreverse)  # Update line data
-    
-            # Set plot limits and redraw
-            ax.relim()
-            ax.autoscale_view()
-            canvas.draw()  # Ensure the canvas is updated after each frame update
+                    # Update the plot limits and redraw the plot
+                    ax.relim()
+                    ax.autoscale_view()
+                    canvas.draw()
     
         # Initialize the animation and keep it in the global scope
-        ani = FuncAnimation(fig, update_plot, interval=100)
+        ani = FuncAnimation(fig, update_plot, interval=1000)
         #print("Animation initialized.")
     
         def on_close(event):
             """
             Cleanup function to run when closing the plot.
+
+            This function is called when the plot is closed. It stops the animation event source, closes the plot figure,
+            sets the flag to indicate the plot is no longer running, stops the server, and cleans up resources.
             """
             global is_plot_running, ani
             #print("Plot window closed, cleaning up...")
@@ -322,6 +402,11 @@ def UI():
     def start_server():
         """
         Starts a server socket to listen for incoming connections and handles data received from clients.
+
+        Server is listening for incoming connections on localhost at port 1234. When a client connects, the server
+        starts a new thread to handle the client. The client data is processed and categorized into forward or reverse
+        data. If both forward and reverse data have been updated, the data is added to the forward queue for the
+        plotting thread to process.
         """
         global clientsocket, server_thread, server_running
         
@@ -335,8 +420,7 @@ def UI():
             """
             Handles incoming data from the client socket and categorizes it into forward or reverse data.
             """
-            #print("handle_client started...")  # This should print if the function is called
-            global yrawforward, yrawreverse, xforwarddata, xreversedata, yforwarddata, yreversedata
+            global feedback, forward
             
             while True:
                 try:
@@ -344,51 +428,37 @@ def UI():
                     if not data:
                         print("No data received, breaking out of the loop.")  # Debug statement
                         break
-                    #print(f"Raw data received: {data}")  # Debug statement
+                    
                     data = data.decode('utf-8').split(',')
-                    forward_data = None
-                    reverse_data = None
-                    #print("Decoded data received:", data)
-                    # Extract and categorize data as forward or reverse
+                    
+                    # Flags to indicate readiness of both data lists
+                    feedback_ready = False
+                    data_ready = False
+        
+                    # Process each item in the received data
                     for item in data:
-                        if "forward_fbk" in item:
-                            #print(f"Forward data received: {item}")  # Add this print
+                        if "feedback" in item:
                             forward_fbk = item.split(":")[1].strip()
                             x = float(forward_fbk)
-                            xforwarddata.append(x)
-                        elif "forward_col" in item:
+                            feedback.append(x)
+                            feedback_ready = True  # Set flag to indicate feedback has updated
+        
+                        elif "data" in item:
                             forward_data = item.split(":")[1].strip()
                             y = float(forward_data)
-                            yrawforward.append(y)
-                            plot_mean = np.mean(yrawforward)
-                            yforwarddata = [i - plot_mean for i in yrawforward]
-    
-                            # Put forward data in the forward queue
-                            forward_queue.put((xforwarddata.copy(), yforwarddata.copy()))  # Use .copy() to keep the current state
-                            #print("Forward queue updated with:", xforwarddata, yforwarddata)
-                        elif "reverse_fbk" in item:
-                            reverse_fbk = item.split(":")[1].strip()
-                            x = float(reverse_fbk)
-                            xreversedata.append(x)
-                        elif "reverse_col" in item:
-                            reverse_data = item.split(":")[1].strip()
-                            y = float(reverse_data)
-                            yrawreverse.append(y)
-                            plot_mean = np.mean(yrawreverse)
-                            yreversedata = [i - plot_mean for i in yrawreverse]
-    
-                            # Put reverse data in the reverse queue
-                            reverse_queue.put((xreversedata.copy(), yreversedata.copy()))  # Use .copy() to keep the current state
-    
+                            forward.append(y)
+                            data_ready = True  # Set flag to indicate data has updated
+                        
                         elif 'clear' in item:
                             # Reset data
-                            yrawforward.clear()
-                            yrawreverse.clear()
-                            xforwarddata.clear()
-                            xreversedata.clear()
-                            yforwarddata.clear()
-                            yreversedata.clear()
-    
+                            rawforward.clear()
+                            feedback.clear()
+                            forward.clear()
+        
+                    # Only enqueue if both feedback and forward data have updated
+                    if feedback_ready and data_ready:
+                        forward_queue.put((feedback.copy(), forward.copy()))
+        
                 except socket.error as e:
                     print(f"Socket error: {e}")
                     break
@@ -401,29 +471,29 @@ def UI():
         def server_loop():
             """
             Main server loop to accept new client connections.
+
+            This function is responsible for listening for and accepting new client connections. It also starts a new
+            thread to handle the communication with the client.
             """
             global server_running
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
-                #print("Binding server socket to address... - Metrology Test Interface")  # Debug statement
+                # Bind the server to the address and port
                 s.bind((socket.gethostname(), 1234))
-                #print("Connecting to:", socket.gethostname(), "on port 1234 - Metrology Test Interface")
-                s.listen(5)  # Start listening on the server
-                #print('Server is running and listening for connections... - Metrology Test Interface')  # Debug statement
-        
-                # Server is ready, set the event
+                # Start listening on the server
+                s.listen(5)
+                # Set the event to indicate that the server is ready
                 server_ready_event.set()
         
                 while server_running:  # Use flag to control loop
                     try:
-                        #print("Waiting for a client to connect... - Metrology Test Interface")  # Debug statement
+                        # Wait for a client to connect
                         client, address = s.accept()
-                        #print(f"Accepted connection from {address} - Metrology Test Interface")  # Ensure this line prints when a client connects
+                        # Start a new thread to handle the client
                         client_thread = threading.Thread(target=handle_client, args=(client,))
                         client_thread.daemon = True
                         client_thread.start()
-                        #print('handle_client Called')  # This should print if the client is connected
                     except socket.error as e:
                         print(f"Server socket error: {e}")
                         break
@@ -446,22 +516,25 @@ def UI():
     def stop_server():
         """
         Stops the server and closes any open client connections.
+
+        This function is called to stop the server and close any open client connections.
+        It sets a flag to stop the server loop, closes the client socket if it exists, and
+        ensures the server socket is also closed properly.
         """
         global clientsocket, server_thread, server_running
-    
-        #print("Attempting to stop the server...")
     
         # Check if the server is running
         if not server_running:
             #print("Server is already stopped.")
             return
     
-        server_running = False  # Stop the server loop
+        # Stop the server loop
+        server_running = False
     
         # Close the client socket if it exists
         if clientsocket:
             try:
-                #print("Closing client socket...")
+                # Close the client socket
                 clientsocket.shutdown(socket.SHUT_RDWR)
                 clientsocket.close()
                 clientsocket = None
@@ -471,7 +544,7 @@ def UI():
     
         # Ensure the server socket is also closed properly
         if server_thread and server_thread.is_alive():
-            #print("Waiting for server thread to stop...")
+            # Wait for the server thread to stop
             server_thread.join(timeout=5)  # Wait up to 5 seconds for the thread to close
             #print("Server thread stopped.")
     
@@ -482,13 +555,16 @@ def UI():
     def run_test():
         """
         Runs the rotary calibration test. Handles setup, execution, and resource cleanup.
+
+        This function is called when the "Run Test" button is clicked. It saves the user inputs
+        to a file, runs the test, and then cleans up any remaining resources.
         """
         # Save user inputs before closing
         user_data = {
             "axis_name": var_axis.get(),
             "travel": var_travel.get(),
             "step_size": var_step.get(),
-            "units": units.get(),
+            "units": units,
             "stage_serial_number": var_st_serial.get(),
             "operator": var_op.get(),
             "part_number": var_stage.get(),
@@ -497,22 +573,43 @@ def UI():
         save_user_inputs(user_data)
         
         try:
+            # Run the test
             test()
         finally:
+            # Clean up any remaining resources
             gc.collect()
+            # Re-enable the "Run Test" button
             window.after(0, btn_run.config, {'state': tk.NORMAL})
      
     def test():
+        """
+        Runs the test. Handles user input, setup, execution, and resource cleanup.
+
+        This function is called when the "Run Test" button is clicked. It saves the user inputs
+        to a file, runs the test, and then cleans up any remaining resources.
+        """
         def prompt_user(message):
+            """
+            Prompts the user to input data and returns the input string.
+
+            This function is used to ask the user for input during the test. It displays a message
+            to the user and waits for them to enter a response. The response is then returned as a
+            string.
+
+            :param message: The message to display to the user.
+            :return: The input string.
+            """
             text_logger.write(message)
             txt_outStr.delete(1.0, tk.END)
             return text_logger.read_input()
 
         def clear_text():
+            """
+            Clears the text box by deleting all of its contents from the first character (1.0) to the end (END).
+            """
             txt_outStr.delete(1.0, tk.END)
         
         sys.stdout = text_logger
-        
         axis = str(var_axis.get())
         step_size = float(var_step.get())
         travel = float(var_travel.get())
@@ -524,31 +621,39 @@ def UI():
         global controller
         
         # Run the test
-        planar_test = Planar_DL(
+        sf_test = straightness_flatness(
             axis, step_size, travel, units, test_type, st_serial, 
             comments, stage, op, txt_outStr, window
         )
-        planar_test.setup_test()  
+        sf_test.setup_test()  
             
         stop_server()
         cleanup_resources()
         
         return
+
     def cleanup_resources(rot_cal=None):
         """
         Cleans up resources such as threads, connections, and resets global states.
+
+        This function is called after the test is finished to clean up any remaining resources.
+        It stops any running threads, closes open connections, and resets global states.
+        The garbage collector is also called to free up memory.
         """
         global plot_thread, test_thread, server_thread, is_plot_running, ani, canvas, fig
         is_plot_running = False
         
+        # Stop the animation event source
         if ani:
             ani.event_source.stop()
             ani = None
     
+        # Join and clean up the plot thread
         if plot_thread and plot_thread.is_alive():
             plot_thread.join(timeout=1)
         plot_thread = None
     
+        # Join and clean up the test thread
         if test_thread and test_thread.is_alive():
             try:
                 test_thread.join(timeout=1)
@@ -556,6 +661,7 @@ def UI():
                 pass
         test_thread = None
         
+        # Join and clean up the server thread
         if server_thread and server_thread.is_alive():
             server_thread.join(timeout=1)
         server_thread = None
@@ -568,16 +674,38 @@ def UI():
         if rot_cal:
             del rot_cal
         
+        # Clean up remaining resources and garbage collect
         gc.collect()
         #print("Resources cleaned up and garbage collection completed.")
     
     def import_data():
+        """
+        Imports data from a file and runs the straightness/flatness test.
+
+        This function is called when the "Import Data" button is clicked. It prompts the user
+        for a file path, imports the data, and then runs the test.
+        """
         def prompt_user(message):
+            """
+            Prompts the user to input data and returns the input string.
+
+            This function is used to ask the user for input during the test. It displays a message
+            to the user and waits for them to enter a response. The response is then returned as a
+            string.
+
+            :param message: The message to display to the user.
+            :return: The input string.
+            """
             text_logger.write(message)
             txt_outStr.delete(1.0, tk.END)
             return text_logger.read_input()
 
         def clear_text():
+            """
+            Clears the text box by deleting all of its contents from the first character (1.0) to the end (END).
+            
+            This function is used to clear the text box when the "Import Data" button is clicked.
+            """
             txt_outStr.delete(1.0, tk.END)
         
         sys.stdout = text_logger
@@ -591,16 +719,26 @@ def UI():
         op = str(var_op.get())
 
         # Run the test
-        planar_test = Planar_DL(
+        sf_test = straightness_flatness(
             axis, step_size, travel, units, test_type, st_serial, 
             comments, stage, op, txt_outStr, window
         )
-        planar_test.setup_test()  
+        sf_test.setup_test()  
             
         stop_server()
         cleanup_resources()
         
     def test_type_def():
+        """
+        Defines the test type based on the selection in the dropdown menu.
+
+        This function is called when the user selects a new option from the dropdown menu.
+        It sets the global test_type variable to either 'Flatness' or 'Straightness' based on
+        the user's selection.
+
+        Returns:
+            None
+        """
         global test_type
         if direction.get() == "flat":
             test_type = 'Flatness'
@@ -609,12 +747,21 @@ def UI():
         else:
             test_type = 'None'
 
-    def unit_def():
+    def unit_def(*args):
+        """
+        Defines the unit of measurement based on the user's selection.
+
+        This function is called whenever the user selects a new option from the dropdown menu.
+        It sets the global units variable to either 'mm' or 'in' based on the user's selection.
+
+        Returns:
+            None
+        """
         global units
-    
-        if units.get() == 'mm':
+        
+        if unit_var.get() == "\u03BCm":
             units = 'mm'
-        elif units.get() == 'in':
+        elif unit_var.get() == "in":
             units = 'in'
         else:
             units = 'None'
@@ -688,9 +835,10 @@ def UI():
     lbl_units = tk.Label(master=input_frame, text = "Indicator Units:")
     lbl_units.grid(row=input_frame.units_row, column=0, padx=5, pady=5)
     
-    unit_var = tk.StringVar(value = "\u03BCm")
-    units = ["\u03BCm", "in"]
-    unit_menu = ttk.OptionMenu(input_frame, unit_var, *units)
+    unit_var = tk.StringVar(value='\u03bCm')
+    unit_var.trace_add('write', unit_def)
+    unit_options = ["\u03BCm", "in"]
+    unit_menu = ttk.OptionMenu(input_frame, unit_var, *unit_options)
     unit_menu.grid(row=input_frame.units_row, column=1, padx=5, pady=5)
     
     # Stage Serial Number Input
@@ -742,10 +890,15 @@ def UI():
 # =============================================================================
     
     def on_closing():
+        """
+        Called when the window is closed. Saves the current values of the inputs
+        and cleans up any resources.
+        """
         global window_open
         window_open = False  # Set the flag to indicate that the window is closing
         
         try:
+            # Save the user inputs to a file
             user_data = {
                 "axis_name": var_axis.get(),
                 "travel": var_travel.get(),
@@ -756,16 +909,13 @@ def UI():
                 "part_number": var_stage.get(),
                 "comments": var_comm.get()
             }
-            
-            save_user_inputs(user_data)  # Save the data to a file
+            save_user_inputs(user_data)
         except Exception as e:
             print(f"An error occurred: {e}")  # Handle any exceptions
-        try:
+        finally:
             # Perform any cleanup tasks here
             window.destroy()  # Close the main window
             window_open = False
-        except RuntimeError:
-            return
     
     # Bind the closing protocol
     window.protocol("WM_DELETE_WINDOW", on_closing)

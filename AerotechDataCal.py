@@ -10,6 +10,10 @@ import automation1 as a1
 import math
 import os
 from collections import deque
+import sys
+
+sys.path.append(r"K:\10. Released Software\Systems Manufacturing Support\Shared")
+sys.path.append(r"C:\Users\tbates\Python\shared")
 from Logger import TextLogger
 
 class data_and_cal:
