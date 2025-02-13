@@ -25,7 +25,7 @@ import queue
 from Test import straightness_flatness
 
 sys.path.append(r"K:\10. Released Software\Systems Manufacturing Support\Shared")
-sys.path.append(r"C:\Users\tbates\Python\shared")
+#sys.path.append(r"C:\Users\tbates\Python\shared")
 from Logger import TextLogger
 
 rawforward = []
@@ -426,7 +426,7 @@ def UI():
                 try:
                     data = clientsocket.recv(1024)
                     if not data:
-                        print("No data received, breaking out of the loop.")  # Debug statement
+                        #print("No data received, breaking out of the loop.")  # Debug statement
                         break
                     
                     data = data.decode('utf-8').split(',')
@@ -580,7 +580,14 @@ def UI():
             gc.collect()
             # Re-enable the "Run Test" button
             window.after(0, btn_run.config, {'state': tk.NORMAL})
-     
+
+    def reenable_run_button():
+        """
+        Re-enables the 'Run' button in the UI.
+        """
+        btn_run.config(state=tk.NORMAL)
+        #print("Run button re-enabled.")
+
     def test():
         """
         Runs the test. Handles user input, setup, execution, and resource cleanup.
@@ -625,7 +632,7 @@ def UI():
             axis, step_size, travel, units, test_type, st_serial, 
             comments, stage, op, txt_outStr, window
         )
-        sf_test.setup_test()  
+        sf_test.setup_test(reenable_run_button)  
             
         stop_server()
         cleanup_resources()

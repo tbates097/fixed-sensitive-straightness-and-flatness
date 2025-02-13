@@ -18,27 +18,23 @@ import gc
 import sys
 
 sys.path.append(r"K:\10. Released Software\Systems Manufacturing Support\Shared")
-sys.path.append(r"C:\Users\tbates\Python\shared")
+#sys.path.append(r"C:\Users\tbates\Python\shared")
 from Logger import TextLogger
 from AerotechFormat import AerotechFormat
 
 class aerotech_PDF():
-    def __init__(self, test_type, sys_serial, st_serial, current_date, current_time, axis, stage_type, drive, step_size, for_pos_fbk, temp, units, comments, travel, start_pos, oper, **kwargs):
+    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, comments, travel, oper, **kwargs):
         self.test_type = test_type
-        self.sys_serial = sys_serial
         self.st_serial = st_serial
         self.current_date = current_date
         self.current_time = current_time
         self.axis = axis
         self.stage_type = stage_type
-        self.drive = drive
         self.step_size = step_size
         self.for_pos_fbk = for_pos_fbk
-        self.temp = temp
         self.units = units
         self.comments = comments
         self.travel = travel
-        self.start_pos = start_pos
         self.oper = oper
         
         # Establish kwargs
@@ -59,105 +55,60 @@ class aerotech_PDF():
         self.rep_X = kwargs.get('rep_X', None)
         self.rep_Y = kwargs.get('rep_Y', None)
         self.data = kwargs.get('data', None)
+        self.sys_serial = kwargs.get('sys_serial', None)
+        self.drive = kwargs.get('drive', None)
+        self.start_pos = kwargs.get('start_pos', None)
 
         # Window for error messageboxes
         self.root = tk.Tk()
         self.root.withdraw()
     
     def planar_pdf(self):
-        self.start_path = 'O:/'  # Base path
-        self.sys_serial = str(self.sys_serial)  # Convert serial number to string
-        search_str = self.sys_serial[:6]  # Use the first 6 characters of the serial number
-        self.folder_path = self.find_folder(self.start_path, search_str)
-        
-        # This cell of the script will be used to generate a pdf in the AerotechFooter Format
-        #global fig
-    
         title_font = fm.FontProperties(family='Times New Roman', size=12, weight='bold')
         label_font = fm.FontProperties(family='Times New Roman', size=10, style='italic')
         #plt.rcParams.update({'font.size': 10})
         fig, axes = AerotechFormat.makeTemplate(num_plots=1)
         ax_logo, ax1, ax3, ax4, ax5 = axes  # Unpack all axes
         
-        #ax1 = plt.subplot2grid((19, 3),(3,0), rowspan = 8, colspan = 3,)
-        plt.title('Accuracy', fontproperties=title_font)
+        ax1.set_title(f'{self.test_type}', fontproperties=title_font)
+        ax1.set_ylabel('Accuracy (microns)', fontproperties=label_font)
+        ax1.set_xlabel('Position (mm)', fontproperties=label_font)
+       
+        ax1.plot(self.for_pos_fbk, self.forward, '-b', label='Accuracy', marker='o')
+        ax1.legend(loc='upper right')
+
+        # Get the size of each axis in inches
+        ax2_width, ax3_height = ax3.get_position().size
+        ax3_width, ax4_height = ax4.get_position().size
+        ax4_width, ax5_height = ax5.get_position().size
     
-        #Accuracy plot
-        plt.ylabel('Accuracy (arcsec)',fontproperties=label_font)
-        plt.xlabel('Position ({})'.format(self.units),fontproperties=label_font)
-        if self.test_type == "Bidirectional":
-            ax1.plot(self.for_pos_fbk, self.forward, '-b', label='Forward', marker='o')
-            ax1.plot(self.for_pos_fbk, self.reverse, '-r', label='Reverse', marker='x')
-            plt.legend(loc='upper right')
-        else:
-            ax1.plot(self.for_pos_fbk, self.forward, '-b', label='Accuracy', marker='o')
-            plt.legend(loc='upper right')
-
+        # Scale the font size based on the axis size
+        font_size_ax3 = max(9, ax3_height * 40)
+        font_size_ax4 = max(9, ax4_height * 40)
+        font_size_ax5 = max(8, ax5_height * 40)
+        
         #Results Text Box
-        if self.units == "deg":
-            if self.test_type != "Bidirectional":
-                ax3.text(0.02,.8, 'Accuracy: {} arcsec'.format(round(self.pk_pk,3)), color = 'black', size = 8.5)
-            else:
-                ax3.text(0.02,.8, 'Accuracy: {} arcsec'.format(round(self.pk_pk,3)), color = 'black', size = 8.5)
-                ax3.text(0.02,.725, 'Repeat: {} arcsec'.format(round(self.rep,3)), color = 'black', size = 8.5)    
-        else:
-            if self.test_type != "Bidirectional":
-                if self.units == 'mm':
-                    radius = self.dia / 2
-                    linear_pk_pk = (self.pk_pk / 360) * ((2 * math.pi) * (radius))
-                else:
-                    radius = self.dia / 2
-                    linear_pk_pk = ((self.pk_pk / 360) * ((2 * math.pi) * (radius))) / 25.4
-                #ax2.text(0.02,.725, '          {} {}'.format(round(self.pk_pk,6),self.units), color = 'black', size = 8.5)
-                ax3.text(0.02,.8, 'Accuracy: {} arcsec ({} {})'.format(round(self.pk_pk,3),round(linear_pk_pk,8),self.units), color = 'black', size = 8.5)
-            else:
-                if self.units == 'mm':
-                    radius = self.dia / 2
-                    linear_pk_pk = (self.pk_pk / 360) * ((2 * math.pi) * (radius))
-                    linear_rep = (self.rep / 360) * ((2 * math.pi) * (radius))
-                else:
-                    radius = self.dia / 2
-                    linear_pk_pk = ((self.pk_pk / 360) * ((2 * math.pi) * (radius))) / 25.4
-                    linear_rep = ((self.rep / 360) * ((2 * math.pi) * (radius))) / 25.4
-                #ax2.text(0.02,.725, '          {} {}'.format(str(round(self.pk_pk,6)),self.units), color = 'black', size = 8.5)
-                ax3.text(0.02,.8, 'Accuracy: {} arcsec ({} {})'.format(round(self.pk_pk,3),round(linear_pk_pk,8),self.units), color = 'black', size = 8.5)
-                #ax2.text(0.02,.725, 'Repeatability: {} {}'.format(str(round(self.rep,6)),self.units), color = 'black', size = 8.5)
-                ax3.text(0.02,.725, 'Repeat: {} arcsec ({} {})'.format(round(self.rep,3),round(linear_rep,8),self.units), color = 'black', size = 8.5)
+        ax3.text(0.02,.7, 'Accuracy: {} arcsec'.format(round(self.pk_pk,3)), color = 'black', size=font_size_ax3)  
+        
         #Comments Text Box
-        ax4.text(0.02, .8, 'System Serial Number: {}'.format(str(self.sys_serial) + '-' + str(self.axis)), color = 'black', size = 9)
-        ax4.text(0.02, .725, 'Stage Serial Number: {}'.format(self.st_serial), color = 'black', size = 9)
-        ax4.text(0.02, .65, 'Stage: {}'.format(self.stage_type),color='black',size=9)
-        ax4.text(0.02, .575, 'Date: {} {}'.format(self.current_date,self.current_time), color = 'black', size= 9)
-        ax4.text(0.02, .500, 'Operator: {}'.format(self.oper), color = 'black', size= 9)
-        ax4.text(0.02, .275, 'Comments: {}'.format(self.comments), color = 'black', size = 10, verticalalignment = 'top')
-
-        if self.is_cal:
-            pdf_cal = 'Calibrated'
-        else:
-            pdf_cal = 'Uncalibrated'
+        ax4.text(0.02, .7, 'Stage Serial Number: {}'.format(self.st_serial), color = 'black', size=font_size_ax4)
+        ax4.text(0.02, .6, 'Stage: {}'.format(self.stage_type),color='black',size=font_size_ax4)
+        ax4.text(0.02, .5, 'Date: {} {}'.format(self.current_date,self.current_time), color = 'black', size=font_size_ax4)
+        ax4.text(0.02, .4, 'Operator: {}'.format(self.oper), color = 'black', size=font_size_ax4)
+        ax4.text(0.02, .2, 'Comments: {}'.format(self.comments), color = 'black', size = 10, verticalalignment = 'top')
 
         #Test Conditions Text Box
         degree_sign = u'\N{DEGREE SIGN}'
-        ax5.text(.02, .8, 'Temperature: {} {}C'.format(self.temp, degree_sign), color = 'black', size = 9)
-        ax5.text(.02, .725, 'Calibration Status: {}'.format(pdf_cal),color='black',size=9)
-        ax5.text(.02, .65, 'Step Size: {} {}'.format(round(self.step_size,6),self.units), color = 'black', size = 9)
-        ax5.text(.02, .575, 'Travel: {} {}'.format(round(self.travel,6), self.units), color = 'black', size = 9)
-        ax5.text(.02, .500, 'Start Position: {} {}'.format(self.start_pos, self.units), color = 'black', size = 9)
-        if self.units != 'deg':
-            ax5.text(.02, 0.425, 'Working Diameter: {} mm'.format(self.dia), color = 'black', size = 9)
+        ax5.text(.02, .7, 'Temperature: 23 {}C'.format(degree_sign), color = 'black', size=font_size_ax5)
+        ax5.text(.02, .6, 'Step Size: {} {}'.format(round(self.step_size,6),self.units), color = 'black', size=font_size_ax5)
+        ax5.text(.02, .5, 'Travel: {} {}'.format(round(self.travel,6), self.units), color = 'black', size=font_size_ax5)
 
-        if self.is_cal:
-            output_file = str(self.sys_serial + '-' + self.axis + "_Verification.pdf")
-        else:
-            output_file = str(self.sys_serial + '-' + self.axis + "_Accuracy.pdf")
-                
-        pdf_file_path = self.folder_path + '/Customer Files/Plots'
-        save_file = pdf_file_path + '/' + output_file
-        
+        self.set_file_paths(str(self.test_type), f'_{self.test_type}.pdf')
+
         # Save the figure and clean up
-        fig.savefig(save_file, format='pdf')
+        fig.savefig(self.pdf_file_name, format='pdf')
         plt.close(fig)  # Close the figure to free up memory
-        del fig, ax1, ax2, ax3, ax4  # Delete references to the figure and axes
+        del fig, ax1, ax3, ax4, ax5  # Delete references to the figure and axes
         gc.collect()  # Explicitly call garbage collection to free memory
         
         self.planar_plotly()
@@ -173,11 +124,6 @@ class aerotech_PDF():
         mean_forward = np.mean(self.forward)
         
         forward = self.forward - mean_forward
-        
-        if self.test_type == 'Bidirectional':
-            reverse = self.reverse - mean_forward
-            for attr in ['rep']:
-                setattr(self, attr, float(getattr(self, attr)))
         
         # Create the figure with subplots
         fig = make_subplots(
@@ -203,19 +149,12 @@ class aerotech_PDF():
         accuracy_trace = go.Scatter(x=self.for_pos_fbk, y=forward, mode='lines+markers', name='Forward', marker=dict(color='blue'))
         fig.add_trace(accuracy_trace, row=1, col=1)
 
-        if self.test_type == "Bidirectional":
-            reverse_trace = go.Scatter(x=self.for_pos_fbk, y=reverse, mode='lines+markers', name='Reverse', marker=dict(color='red'))
-            fig.add_trace(reverse_trace, row=1, col=1)
-
         fig.update_xaxes(title_text=f"Position ({self.units})", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
         fig.update_yaxes(title_text="Accuracy (arcsec)", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
         
         # Results Text Box
         results_text = ""
-        if self.test_type != "Bidirectional":
-            results_text = f'Accuracy: {self.pk_pk} arcsec'
-        else:
-            results_text = f'Accuracy: {self.pk_pk} arcsec<br>Repeat: {self.rep} arcsec'
+        results_text = f'Accuracy: {round(self.pk_pk,3)} arcsec'
                     
         fig.add_trace(go.Table(
             header=dict(values=["Results"], align='left'),
@@ -223,7 +162,6 @@ class aerotech_PDF():
         
         # Comments Text Box
         comments = [
-            ['System Serial Number', f'{str(self.sys_serial)}-{str(self.axis)}'],
             ['Stage Serial Number', self.st_serial],
             ['Stage', self.stage_type],
             ['Date', f'{self.current_date} {self.current_time}'],
@@ -240,14 +178,11 @@ class aerotech_PDF():
         pdf_cal = 'Calibrated' if self.is_cal else 'Uncalibrated'
         degree_sign = u'\N{DEGREE SIGN}'
         conditions = [
-            ['Temperature', f'{self.temp} {degree_sign}C'],
+            ['Temperature', f'23 {degree_sign}C'],
             ['Calibration Status', pdf_cal],
             ['Step Size', f'{round(self.step_size, 6)} {self.units}'],
-            ['Travel', f'{round(self.travel, 6)} {self.units}'],
-            ['Start Position', f'{self.start_pos} {self.units}']
+            ['Travel', f'{round(self.travel, 6)} {self.units}']
         ]
-        if self.units != 'deg':
-            conditions.append(['Working Diameter', f'{self.dia} mm'])
         conditions_trace = go.Table(
             header=dict(values=["Condition", "Value"], align="left"),
             cells=dict(values=[list(x) for x in zip(*conditions)], align="left")
@@ -283,19 +218,24 @@ class aerotech_PDF():
 
         fig.update_layout(template='plotly_white',title_text="Aerotech PDF Report")
 
-        html_output_file = f'{self.sys_serial}-{self.axis}_Verification.html' if self.is_cal else f'{self.sys_serial}-{self.axis}_Accuracy.html'
-        html_file_path = os.path.join(self.folder_path, 'Customer Files', 'Plots')
-        #save_file = os.path.join(pdf_file_path, output_file)
-        
+        html_output_file = f'{self.st_serial}-{self.axis}_{self.test_type}.html'
         # Save Plotly plot as HTML
-        plotly_html_file = os.path.join(html_file_path, html_output_file)
+        plotly_html_file = self.pdf_file_path + '/' + html_output_file
         fig.write_html(plotly_html_file)
         
         del fig  # Delete the figure to free up memory
         gc.collect()  # Explicitly call garbage collection to free memory
         
         self.reset_data()
-        
+
+    def set_file_paths(self, folder, file_suffix):
+        self.start_path = 'O:/'  # Base path
+        search_str = 'MA Planar Flatness Test'  # Use the first 6 characters of the serial number
+        self.folder_path = self.find_folder(self.start_path, search_str)
+        self.pdf_file_path = os.path.join(self.folder_path, 'Plots', f'{self.st_serial}-{self.axis}', folder)
+        os.makedirs(self.pdf_file_path, exist_ok=True)
+        self.pdf_file_name = os.path.join(self.pdf_file_path, f'{self.st_serial}-{self.axis}{file_suffix}')
+
     def find_folder(self, base_path, search_str):
         try:
             # Use a queue for breadth-first search
@@ -308,29 +248,30 @@ class aerotech_PDF():
                     with os.scandir(current_path) as it:
                         for entry in it:
                             if entry.is_dir():  # Check if the entry is a directory
-                                # Debugging print to see what folder is being checked
-                                # print(f"Checking folder: {entry.path}")
-                                
                                 # Check if the search string is in the directory name
                                 if search_str in entry.name:
-                                    return entry.path
+                                    # Create new folder with serial number
+                                    serial_folder = os.path.join(entry.path, self.st_serial)
+                                    if not os.path.exists(serial_folder):
+                                        os.makedirs(serial_folder)
+                                    return serial_folder  # Return the new folder path instead
                                 
                                 # Add subdirectory to the queue for later checking
                                 queue.append(entry.path)
                 
                 except PermissionError as e:
                     print(f"PermissionError accessing {current_path}: {e}")
-                    continue  # Skip folders that cannot be accessed
+                    continue
                 except FileNotFoundError as e:
                     print(f"FileNotFoundError: {e}")
-                    continue  # Skip if a directory is not found
+                    continue
                 except Exception as e:
                     print(f"An unexpected error occurred at {current_path}: {e}")
-                    continue  # Catch any other unexpected errors
-    
+                    continue
+
         except Exception as e:
             print(f"An error occurred in the main function: {e}")
-    
+
         return None  # Return None if the folder isn't found
     
     def reset_data(self):

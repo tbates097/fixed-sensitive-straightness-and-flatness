@@ -16,9 +16,9 @@ from AerotechPDF import aerotech_PDF
 from AerotechDataCal import data_and_cal
 
 sys.path.append(r"K:\10. Released Software\Systems Manufacturing Support\Shared")
-sys.path.append(r"C:\Users\tbates\Python\shared")
+#sys.path.append(r"C:\Users\tbates\Python\shared")
 from Logger import TextLogger
-from Serial import serial_com
+from SerialHandler import serial_com
 
 class straightness_flatness():
     """
@@ -88,7 +88,7 @@ class straightness_flatness():
         self.text_logger = TextLogger(text_widget)
         sys.stdout = self.text_logger
         
-    def setup_test(self):
+    def setup_test(self, reenable_run_button):
         """
         Setup the test parameters and start the test.
 
@@ -97,6 +97,7 @@ class straightness_flatness():
         and number of points to test. Finally, it calls the read_data
         function to start the test.
         """
+        self.reenable_run_button = reenable_run_button
         self.steps = []  # Create list of positions
         self.raw_pos = []
         self.raw_forward_data = []
@@ -137,7 +138,7 @@ class straightness_flatness():
         if start:
             time.sleep(2)
             self.connect_to_server()
-            self.prompt_user('Starting Test...')
+            #self.prompt_user('Starting Test...')
             
             # Set the rounding decimal based on the units
             if self.units == 'mm':
@@ -165,6 +166,19 @@ class straightness_flatness():
                 
                 if len(self.raw_pos) == self.num_points:
                     break
+            self.current_date = datetime.now().strftime("%Y-%m-%d")
+            self.current_time = datetime.now().strftime("%H:%M:%S")
+            data_file = data_and_cal(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.op, forward_data=self.raw_forward_data)
+            data_file.basic_data_file()
+
+            pdf_file = aerotech_PDF(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.comments, self.travel, self.op, forward=self.detrended_data, pk_pk=self.peak_to_peak)
+            pdf_file.planar_pdf()
+
+            self.reenable_run_button()
+            messagebox.showinfo(
+                'Test Complete',
+                f'Test complete. Results saved to O:\MA Planar Flatness Test\{self.st_serial}'
+            )
         else:
             return
     def update_position_feedback(self):
@@ -254,12 +268,12 @@ class straightness_flatness():
             trend = [slope * xi + intercept for xi in x]
 
             # Detrend the data by removing the trend from each point
-            detrended_data = [yi - ti for yi, ti in zip(data, trend)]
+            self.detrended_data = [yi - ti for yi, ti in zip(data, trend)]
         else:
-            print("Not enough data points to calculate slope.")
-            detrended_data = [0]
+            #print("Not enough data points to calculate slope.")
+            self.detrended_data = [0]
 
-        return detrended_data
+        return self.detrended_data
 
     def calculate_accuracy(self, data):
         """
