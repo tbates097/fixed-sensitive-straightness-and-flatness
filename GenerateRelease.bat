@@ -5,7 +5,7 @@ set "deployment_location=K:\10. Released Software\Systems Manufacturing Support\
 set "local_git_repository=C:\Users\tbates\Python\fixed-sensitive-straightness-and-flatness"
 set "repository_name=Fixed Sensitive Straightness and Flatness"
 
-set "filelist=AerotechDataCal.py AerotechPDF.py Test.py UI.py"
+set "filelist=AerotechDataCal.py AerotechPDF.py Test.py UI.py changelog.md README.md"
 
 echo This script will overwrite all files in %deployment_location%
 pause
