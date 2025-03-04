@@ -138,7 +138,6 @@ class straightness_flatness():
         if start:
             time.sleep(2)
             self.connect_to_server()
-            #self.prompt_user('Starting Test...')
             
             # Set the rounding decimal based on the units
             if self.units == 'mm':
@@ -166,6 +165,10 @@ class straightness_flatness():
                 
                 if len(self.raw_pos) == self.num_points:
                     break
+                    
+            # Perform final detrending calculation
+            self.detrended_data = self.detrend_data(self.raw_forward_data, is_final=True)
+            
             self.current_date = datetime.now().strftime("%Y-%m-%d")
             self.current_time = datetime.now().strftime("%H:%M:%S")
             data_file = data_and_cal(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.op, forward_data=self.raw_forward_data)
@@ -221,9 +224,14 @@ class straightness_flatness():
         # Detrend the data
         detrended_data = self.detrend_data(self.raw_forward_data)
         
+        # Debug prints
+        print("\nSending to UI:")
+        print(f"Raw positions: {self.raw_pos}")
+        print(f"Detrended data: {detrended_data}")
+        
         # Update plot data and feedback - send complete datasets
-        plot_data = f"data: {','.join(map(str, detrended_data))}"
-        datafbk = f"feedback: {','.join(map(str, self.raw_pos))}"
+        plot_data = f"data:{','.join(map(str, detrended_data))}"  # Removed space after colon
+        datafbk = f"feedback:{','.join(map(str, self.raw_pos))}"  # Removed space after colon
 
         # Send the data to the UI thread
         self.send_data(datafbk, plot_data)
@@ -238,44 +246,77 @@ class straightness_flatness():
         # Display accuracy results
         self.display_results(f'{self.accuracy}')
     
-    def detrend_data(self, data):
+    def detrend_data(self, data, is_final=False):
         """
         Detrends the data by removing a linear trend and centers about zero.
-
-        The detrending is done by performing a 1st-degree polynomial fit (linear fit)
-        and then subtracting the fitted line from each point in the data.
-        After detrending, the mean is subtracted to center about zero.
+        
+        For live updates (is_final=False):
+        - Uses a simple two-point line between first and current point
+        - Shows relative deviation from this line
+        
+        For final calculation (is_final=True):
+        - Performs proper polynomial fit using all points
+        - Removes trend and centers about zero
 
         Parameters
         ----------
         data : list
             The data to be detrended
+        is_final : bool
+            Whether this is the final calculation (True) or a live update (False)
 
         Returns
         -------
         list
             The detrended and centered data
         """
-        # Prepare x values as indices
-        x = np.arange(len(data))
+        if len(data) <= 1:
+            self.detrended_data = [0]
+            return self.detrended_data
 
-        if len(data) > 1:
-            # Perform a 1st-degree polynomial fit (linear fit)
+        x = self.raw_pos
+        
+        if is_final:
+            # Final calculation - use proper polynomial fit
+            print("\nFinal Detrending Calculation:")
+            print(f"Number of points: {len(data)}")
+            print(f"Positions: {x}")
+            print(f"Raw data: {data}")
+
             coefficients = np.polyfit(x, data, 1)
             slope = coefficients[0]
             intercept = coefficients[1]
-
-            # Calculate trend using the fitted line (slope and intercept)
+            
+            print(f"Fitted line: y = {slope:.6f}x + {intercept:.6f}")
+            
+            # Calculate and remove trend
             trend = [slope * xi + intercept for xi in x]
-
-            # Detrend the data by removing the trend from each point
             self.detrended_data = [yi - ti for yi, ti in zip(data, trend)]
             
-            # Center about zero by subtracting the mean
+            # Center about zero
             mean_value = np.mean(self.detrended_data)
             self.detrended_data = [y - mean_value for y in self.detrended_data]
+            
+            # Calculate final statistics
+            min_val = min(self.detrended_data)
+            max_val = max(self.detrended_data)
+            self.peak_to_peak = max_val - min_val
+            print(f"Final peak to peak: {self.peak_to_peak:.6f}")
+            
         else:
-            self.detrended_data = [0]
+            # Live update - use simple two-point line
+            if len(data) >= 2:
+                # Calculate slope between first and current point
+                x1, x2 = x[0], x[-1]
+                y1, y2 = data[0], data[-1]
+                slope = (y2 - y1) / (x2 - x1) if x2 != x1 else 0
+                intercept = y1 - slope * x1
+                
+                # Calculate deviations from this line
+                trend = [slope * xi + intercept for xi in x]
+                self.detrended_data = [yi - ti for yi, ti in zip(data, trend)]
+            else:
+                self.detrended_data = [0]
 
         return self.detrended_data
 
