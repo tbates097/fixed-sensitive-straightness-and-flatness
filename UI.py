@@ -28,6 +28,18 @@ sys.path.append(r"K:\10. Released Software\Systems Manufacturing Support\Shared"
 #sys.path.append(r"C:\Users\tbates\Python\shared")
 from Logger import TextLogger
 
+# Define Automation1 Studio-inspired color palette
+BACKGROUND = "#F0F0F0"  # Light gray background
+WHITE = "#FFFFFF"  # Pure white for input fields
+BLUE_PRIMARY = "#0078D4"  # Aerotech blue
+BLUE_HOVER = "#106EBE"  # Slightly darker blue for hover
+BLUE_ACTIVE = "#005A9E"  # Darker blue for clicking
+TEXT_PRIMARY = "#252423"  # Darker gray for primary text
+TEXT_SECONDARY = "#484644"  # Medium gray for secondary text
+BORDER = "#E1E1E1"  # Light border color
+DISABLED_BG = "#F3F2F1"  # Slightly darker than background for disabled
+DISABLED_FG = "#A19F9D"  # Muted text for disabled elements
+
 rawforward = []
 
 plot_mean = 0
@@ -108,84 +120,167 @@ def UI():
     # Load stored user inputs
     stored_data = load_user_inputs()
     
-    # Initialize Tkinter window
+    # Initialize Tkinter window with Automation1 styling
     window = tk.Tk()
     window.title("Straightness and Flatness Testing")
-    window.resizable(True, False)  # This code helps to disable windows from resizing
+    window.configure(bg=BACKGROUND)
+    
+    # Create and configure style
+    style = ttk.Style()
+    style.theme_use('clam')
+    
+    # Configure modern styles for ttk widgets
+    style.configure('TButton', 
+                   padding=10, 
+                   font=('Segoe UI', 10),
+                   background=BLUE_PRIMARY,
+                   foreground=WHITE)
+    
+    style.configure('TLabel',
+                   font=('Segoe UI', 10),
+                   background=BACKGROUND,
+                   foreground=TEXT_PRIMARY)
+    
+    style.configure('TEntry',
+                   padding=5,
+                   font=('Segoe UI', 10),
+                   foreground=TEXT_PRIMARY)
+    
+    style.configure('TOptionMenu',
+                   padding=5,
+                   font=('Segoe UI', 10),
+                   foreground=TEXT_PRIMARY)
+    
+    # Additional modern styles
+    style.configure('Card.TFrame',
+                   background=BACKGROUND,
+                   relief='solid',
+                   borderwidth=1)
+    
+    style.configure('Header.TLabel',
+                   font=('Segoe UI', 12, 'bold'),
+                   foreground=TEXT_PRIMARY,
+                   background=WHITE)
+    
+    style.configure('Field.TLabel',
+                   font=('Segoe UI', 10),
+                   background=WHITE,
+                   foreground=TEXT_PRIMARY)
+    
+    style.configure('Modern.TEntry',
+                   padding=5,
+                   relief='solid',
+                   borderwidth=1,
+                   foreground=TEXT_PRIMARY)
+    
+    style.configure('Modern.TRadiobutton',
+                   background=WHITE,
+                   font=('Segoe UI', 10),
+                   foreground=TEXT_PRIMARY)
+    
+    style.configure('Modern.TMenubutton',
+                   padding=5,
+                   relief='solid',
+                   background=WHITE,
+                   foreground=TEXT_PRIMARY)
+    
+    style.configure('Primary.TButton',
+                   background=BLUE_PRIMARY,
+                   foreground=WHITE,
+                   padding=10,
+                   font=('Segoe UI', 10, 'bold'))
+    
+    style.configure('Secondary.TButton',
+                   background=BACKGROUND,
+                   foreground=BLUE_PRIMARY,
+                   padding=10,
+                   font=('Segoe UI', 10))
+    
+    style.configure('TSeparator',
+                   background=BORDER)
 
-    # Get screen width and height, including taskbar
-    screen_width = ctypes.windll.user32.GetSystemMetrics(0)  # Full screen width
-    screen_height = ctypes.windll.user32.GetSystemMetrics(1)  # Full screen height
+    # Window sizing and positioning
+    screen_width = ctypes.windll.user32.GetSystemMetrics(0)
+    screen_height = ctypes.windll.user32.GetSystemMetrics(1)
+    usable_width = ctypes.windll.user32.GetSystemMetrics(78)
+    usable_height = ctypes.windll.user32.GetSystemMetrics(79)
     
-    # Get the usable work area size (excluding taskbar)
-    usable_width = ctypes.windll.user32.GetSystemMetrics(78)  # Width excluding taskbar
-    usable_height = ctypes.windll.user32.GetSystemMetrics(79)  # Height excluding taskbar
+    window_width = min(1900, usable_width)
+    window_height = min(1000, usable_height)
     
-    # Set desired window size
-    window_height = 1000
-    window_width = 1900
+    # Position window at the top of the screen
+    x_coordinate = (screen_width - window_width) // 2
+    y_coordinate = 10  # 10 pixels from top of screen
     
-    # Ensure the window size does not exceed usable screen dimensions
-    window_width = min(window_width, usable_width)
-    window_height = min(window_height, usable_height)
+    window.geometry(f"{window_width}x{window_height}+{x_coordinate}+{y_coordinate}")
     
-    # Center the window on the screen
-    x_cordinate = 0
-    y_cordinate = 0
+    # Ensure window is active and visible
+    window.lift()
+    window.focus_force()
     
-    # Set window size and position
-    window.geometry(f"{window_width}x{window_height}+{x_cordinate}+{y_cordinate}")
+    window.resizable(True, False)
     
-    # Configure the main window with a 2x2 grid layout to place three frames
+    # Configure main grid
     window.grid_rowconfigure(0, weight=1)
     window.grid_rowconfigure(1, weight=1)
     window.grid_columnconfigure(0, weight=0)
     window.grid_columnconfigure(1, weight=1)
     
-    input_frame_width = 600
-    input_frame_height = 800
+    # Define input frame dimensions
+    input_frame_width = 850  # Width for input frame
+    input_frame_height = 750  # Height for input frame
     
-    input_frame = tk.Frame(master=window, width=input_frame_width, height=input_frame_height)
-    input_frame.grid(row=0, column=0, sticky='nsew')
-    input_frame.grid_propagate(False)
+    # Create modern frames
+    input_frame = ttk.Frame(
+        master=window,
+        padding="10 10 10 10",
+        style='Card.TFrame',
+        width=input_frame_width,
+        height=input_frame_height
+    )
+    input_frame.grid(row=0, column=0, sticky='nsew', padx=20, pady=10)
+    input_frame.grid_propagate(True)
     
-    # Configure columns and rows
-    input_frame.columnconfigure([0, 1, 2], weight=1, minsize=700 / 4, uniform='column')
-    input_frame.rowconfigure([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], weight=1, minsize=1)
+    # Configure columns and rows with more space
+    input_frame.columnconfigure([0, 1, 2, 3], weight=1, minsize=850 / 4, uniform='column')
+    input_frame.rowconfigure([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], weight=1, minsize=35)  # Reduced minsize from 40
 
-    # Define row indices
-    input_frame.h1_row = 0
-    input_frame.test_row = 1
-    input_frame.h2_row = 2
-    input_frame.axis_row = 3
-    input_frame.travel_row = 4
-    input_frame.step_row = 5
-    input_frame.units_row = 6
-    input_frame.h3_row = 7
-    input_frame.job_row = 8
-    input_frame.stage_row = 9
-    input_frame.op_row = 10
-    input_frame.comm_row = 11
-    input_frame.h4_row = 12
-    input_frame.run_row = 13
-    input_frame.out_row = 14
+    # Define row indices as attributes of input_frame
+    input_frame.h1_row = 0        # First separator
+    input_frame.config_label_row = 1  # "CONFIGURATION" header
+    input_frame.test_row = 2      # Select Test Type
+    input_frame.h2_row = 3        # Second separator
+    input_frame.params_label_row = 4  # "TEST PARAMETERS" header
+    input_frame.axis_row = 5      # Axis Name
+    input_frame.travel_row = 6    # Total Travel
+    input_frame.step_row = 7      # Step Size
+    input_frame.units_row = 8     # Units
+    input_frame.h3_row = 9        # Third separator
+    input_frame.doc_label_row = 10  # "DOCUMENTATION" header
+    input_frame.job_row = 11      # Stage Serial Number
+    input_frame.stage_row = 12    # Stage Part Number
+    input_frame.op_row = 13       # Operator
+    input_frame.comm_row = 14     # Comments
+    input_frame.h4_row = 15       # Fourth separator
+    input_frame.run_row = 16      # Run/Import buttons
+    input_frame.out_row = 17      # Output area
 
+    # Configure rows with proper spacing
+    input_frame.rowconfigure(list(range(18)), weight=1, minsize=35)
     input_frame.rowconfigure(input_frame.out_row, minsize=4)
 
-    # Create horizontal separators
-    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h1_row, column=0, columnspan=3, sticky='ew')
-    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h2_row, column=0, columnspan=3, sticky='ew')
-    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h3_row, column=0, columnspan=3, sticky='ew')
-    ttk.Separator(master=input_frame, orient='horizontal').grid(row=input_frame.h4_row, column=0, columnspan=3, sticky='ew')
+    # Create horizontal separators with modern styling
+    for row in [input_frame.h1_row, input_frame.h2_row, input_frame.h3_row, input_frame.h4_row]:
+        separator = tk.Frame(
+            input_frame,
+            height=1,
+            bg=BORDER,  # Match the border color
+            bd=0,
+            highlightthickness=0
+        )
+        separator.grid(row=row, column=0, columnspan=4, sticky='ew', padx=10, pady=10)
+        separator.grid_propagate(False)  # Maintain the height
 
-    # Adjust column weights so the vertical separator aligns correctly
-    input_frame.columnconfigure(1, weight=1)
-    input_frame.columnconfigure(2, weight=1)
-    
-    # Add the vertical separator to the frame
-    #ttk.Separator(master=window, orient='vertical').grid(row=0, column=1, rowspan=2, sticky='nsew', pady=(4, 0))
-    
-    
     # Load stored data or set defaults
     axis_value = stored_data.get("axis_name", "X")
     travel_value = stored_data.get("travel", 360)
@@ -194,36 +289,42 @@ def UI():
     op_value = stored_data.get("operator", '"Your Initials"')
     stage_value = stored_data.get("part_number", '"Part Number"')
     comm_value = stored_data.get("comments", "")
+
+    # Configure plot frame with modern styling
+    plot_frame = ttk.Frame(window, padding="10 10 10 10", style='Card.TFrame')
+    plot_frame.grid(row=0, column=1, rowspan=2, sticky='nsew', padx=10, pady=10)
+    plot_frame.grid_propagate(False)  # Maintain size for plot widget
     
-    '''
-    # TEXT WIDGET FRAME
-    '''
+    # Text output frame with modern styling
+    text_frame = ttk.Frame(window, padding="10 10 10 10", style='Card.TFrame')
+    text_frame.grid(row=1, column=0, sticky='nsew', padx=10, pady=10)
     
-    # Create the frame without fixed width and height
-    text_frame = tk.Frame(master=window)
-    text_frame.grid(row=1, column=0, sticky='nsew', padx=5, pady=5)
-    text_frame.grid_propagate(True)  # Allow frame to resize based on content
-    
-    # Configure the grid in text_frame_tab3
-    text_frame.grid_rowconfigure(0, weight=1)  # Allow row 0 to expand
-    text_frame.grid_columnconfigure(0, weight=1)  # Allow column 0 (Text widget) to expand
-    text_frame.grid_columnconfigure(1, weight=0)  # Keep column 1 (Scrollbar) at a fixed size
-
-    # Create the Text widget
-    txt_outStr = tk.Text(master=text_frame, state=tk.DISABLED, height=10, fg='white', bg='black')
-
-    # Create the Scrollbar widget
-    outStr_scroll = tk.Scrollbar(master=text_frame, orient=tk.VERTICAL)
-
-    # Link the Scrollbar to the Text widget
-    txt_outStr.configure(yscrollcommand=outStr_scroll.set)
-    outStr_scroll.config(command=txt_outStr.yview)
-
-    # Place the widgets using grid
+    # Configure text widget with modern styling
+    txt_outStr = tk.Text(
+        text_frame,
+        wrap=tk.WORD,
+        font=('Consolas', 10),
+        fg=TEXT_PRIMARY,
+        bg=WHITE,
+        insertbackground=TEXT_PRIMARY,
+        height=10,
+        relief='solid',
+        borderwidth=1,
+        padx=10,
+        pady=10
+    )
     txt_outStr.grid(row=0, column=0, sticky='nsew')
-    outStr_scroll.grid(row=0, column=1, sticky='ns')
     
-    # Initialize the text logger
+    # Modern scrollbar
+    scrollbar = ttk.Scrollbar(text_frame, orient='vertical', command=txt_outStr.yview)
+    scrollbar.grid(row=0, column=1, sticky='ns')
+    txt_outStr.configure(yscrollcommand=scrollbar.set)
+    
+    # Configure text frame grid
+    text_frame.grid_rowconfigure(0, weight=1)
+    text_frame.grid_columnconfigure(0, weight=1)
+    
+    # Initialize logger
     text_logger = TextLogger(txt_outStr)
     
     def start_test():
@@ -305,99 +406,95 @@ def UI():
     
     def live_plot():
         """
-        Function to handle live plotting. Sets up the plot, initializes the animation, and manages updates from a queue.
-
-        The live plot is updated from a queue that is populated with data from the server thread. The plot is updated every 1000ms.
+        Function to handle live plotting. Sets up the plot, initializes the animation,
+        and manages updates from a queue.
         """
         global ani, forward_line, reverse_line, canvas, fig, ax
     
-        # Debug: Log plot initialization
-        #print("Initializing live plot...")
-    
+        # Define modern plot styling
+        plt.style.use('seaborn-v0_8-whitegrid')
+        
         # Define font settings
-        label_font = {'family': 'serif', 'weight': 'normal', 'size': 14}
-        title_font = {'family': 'serif', 'weight': 'bold', 'size': 16}
-        tick_font = {'size': 12, 'weight': 'normal'}
-        label_color = 'darkred'  # Define color separately
+        label_font = {'family': 'Segoe UI', 'weight': 'normal', 'size': 12}
+        title_font = {'family': 'Segoe UI', 'weight': 'bold', 'size': 14}
+        tick_font = {'family': 'Segoe UI', 'size': 10}
     
-        # Create a new figure and axis for the plot
-        fig, ax = plt.subplots()
-        ax.set_facecolor("white")
-        ax.set_xlabel("Position", fontdict=label_font, color=label_color)
-        ax.set_ylabel(f"{test_type}", fontdict=label_font, color=label_color)
-        ax.set_title(f"{test_type}", fontdict=title_font)
+        # Create a new figure with modern styling
+        fig = plt.figure(figsize=(10, 6), dpi=100, facecolor=BACKGROUND)
+        ax = fig.add_subplot(111)
+        
+        # Configure plot aesthetics
+        ax.set_facecolor(BACKGROUND)
+        ax.grid(True, linestyle='--', alpha=0.7, color='#E1E1E1')
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.spines['left'].set_color('#E1E1E1')
+        ax.spines['bottom'].set_color('#E1E1E1')
+        
+        # Set labels with modern styling
+        ax.set_xlabel("Position", fontdict=label_font, color=BLUE_PRIMARY)
+        ax.set_ylabel(f"{test_type}", fontdict=label_font, color=BLUE_PRIMARY)
+        ax.set_title(f"{test_type} Measurement", fontdict=title_font, color=TEXT_PRIMARY)
     
-        # Initialize the line objects for forward and reverse data
-        forward_line, = ax.plot([], [], 'b-o', label='Forward')
+        # Initialize the line objects with modern styling
+        forward_line, = ax.plot([], [], 
+                              color=BLUE_PRIMARY,
+                              linewidth=2,
+                              marker='o',
+                              markersize=6,
+                              label='Forward',
+                              alpha=0.8)
     
         # Set font size for tick labels
         ax.tick_params(axis='both', which='major', labelsize=tick_font['size'])
         
-        # PLOT FRAMES
-        plot_frame_width = 700
-        plot_frame_height = 600
-    
-        # Remove width and height, and grid_propagate(False)
-        plot_frame = tk.Frame(master=window, width=plot_frame_width, height=plot_frame_height)
-        plot_frame.grid(row=0, column=1, columnspan=2, sticky='nsew')
-        plot_frame.grid_propagate(False)
+        # Configure plot frame
+        plot_frame = ttk.Frame(window, padding="10 10 10 10", style='Card.TFrame')
+        plot_frame.grid(row=0, column=1, rowspan=2, sticky='nsew', padx=10, pady=10)
         
-        # Configure the frames to expand
+        # Create canvas with proper sizing
+        canvas = FigureCanvasTkAgg(fig, master=plot_frame)
+        canvas.get_tk_widget().grid(row=0, column=0, sticky='nsew')
+        
+        # Configure plot frame grid
         plot_frame.grid_rowconfigure(0, weight=1)
         plot_frame.grid_columnconfigure(0, weight=1)
         
-        # Create a new canvas for the plot and add it to the Tkinter widget
-        canvas = FigureCanvasTkAgg(fig, master=plot_frame)
-        canvas.get_tk_widget().grid(row=0, column=0, padx=0, pady=(10, 0), sticky='nsew')
-        ax.grid(False)
-    
-        # Add legend
-        ax.legend(loc='upper right', prop={'size': 10})
+        # Add legend with modern styling
+        ax.legend(loc='upper right',
+                 frameon=True,
+                 fancybox=True,
+                 shadow=True,
+                 prop={'family': 'Segoe UI', 'size': 10})
+        
+        # Tight layout to prevent label cutoff
+        plt.tight_layout()
     
         def update_plot(frame):
             """
-            Update function for the animation. Fetches data from the queues and updates the plot.
-
-            This function is called by the FuncAnimation for each frame update. It fetches data from the forward_queue
-            and updates the plot. If both feedback and data queues have data, the plot is updated with the new data.
+            Update function for the animation.
             """
-            # Debug: Log update calls
-            #print("Updating plot...")
-    
             while not forward_queue.empty():
                 feedback, data = forward_queue.get()
-                if feedback and data:  # Ensure both lists have data
-                    # Update the line objects with the new data
+                if feedback and data:
                     forward_line.set_data(feedback, data)
-    
-                    # Update the plot limits and redraw the plot
                     ax.relim()
                     ax.autoscale_view()
                     canvas.draw()
     
-        # Initialize the animation and keep it in the global scope
-        ani = FuncAnimation(fig, update_plot, interval=1000)
-        #print("Animation initialized.")
+        # Initialize animation with modern interval
+        ani = FuncAnimation(fig, update_plot, interval=500)  # Smoother updates
     
         def on_close(event):
-            """
-            Cleanup function to run when closing the plot.
-
-            This function is called when the plot is closed. It stops the animation event source, closes the plot figure,
-            sets the flag to indicate the plot is no longer running, stops the server, and cleans up resources.
-            """
             global is_plot_running, ani
-            #print("Plot window closed, cleaning up...")
-            if ani is not None:  # Check if ani is initialized
+            if ani is not None:
                 ani.event_source.stop()
             plt.close(fig)
             is_plot_running = False
-            stop_server()  # Stop the server when the plot is closed
-            cleanup_resources()  # Cleanup resources
+            stop_server()
+            cleanup_resources()
     
-        # Connect the close event after creating the plot
         fig.canvas.mpl_connect('close_event', on_close)
-        #print("Plot ready and event handler attached.")
     
     def start_server():
         """
@@ -590,7 +687,7 @@ def UI():
 
     def test():
         """
-        Runs the test. Handles user input, setup, execution, and resource cleanup.
+        Runs the rotary calibration test. Handles user input, setup, execution, and resource cleanup.
 
         This function is called when the "Run Test" button is clicked. It saves the user inputs
         to a file, runs the test, and then cleans up any remaining resources.
@@ -801,100 +898,181 @@ def UI():
 #             print(f"File '{pdf_file_path}' does not exist.")
 # =============================================================================
     
-    # Rotary Calibration Tab UI Elements
+    # Base styles that can be extended
+    base_style = {
+        "bg": BACKGROUND,
+        "relief": "flat",
+        "padx": 12,
+        "pady": 6
+    }
+    
+    # Main input field labels (bolder, darker)
+    main_label_style = {
+        **base_style,
+        "fg": TEXT_PRIMARY,
+        "font": ("Segoe UI Semibold", 11),
+        "anchor": "w"  # Left-align text
+    }
+    
+    # Supporting field labels (regular weight, slightly lighter)
+    supporting_label_style = {
+        **base_style,
+        "fg": "#252423",  # Match the dark gray
+        "font": ("Segoe UI", 10),
+        "anchor": "w"  # Left-align text
+    }
+    
+    # Entry field configurations
+    entry_style = {
+        "relief": "solid",
+        "borderwidth": 1,
+        "highlightthickness": 1,
+        "highlightbackground": BORDER,
+        "highlightcolor": BORDER,
+        "bg": BACKGROUND,
+        "fg": TEXT_PRIMARY,
+        "insertbackground": TEXT_PRIMARY
+    }
 
-    # Test Type Selection
-    lbl_test = tk.Label(master=input_frame, text="Select Test Type:")
+    # Radio button style
+    radio_style = {
+        "bg": BACKGROUND,
+        "fg": TEXT_SECONDARY,
+        "selectcolor": WHITE,
+        "activebackground": BACKGROUND,
+        "activeforeground": BLUE_PRIMARY,
+        "font": ("Segoe UI Semibold", 10),
+        "cursor": "hand2"
+    }
+
+    # Section headers with modern styling
+    section_font = font.Font(family="Segoe UI", size=9, weight="bold")
+    section_style = {
+        "bg": BACKGROUND,
+        "fg": TEXT_SECONDARY,
+        "font": section_font,
+        "pady": 5
+    }
+
+    # Add section headers
+    lbl_config = tk.Label(master=input_frame, text="CONFIGURATION", **section_style)
+    lbl_config.grid(row=input_frame.config_label_row, column=0, columnspan=3, sticky='w', padx=10)
+
+    lbl_params = tk.Label(master=input_frame, text="TEST PARAMETERS", **section_style)
+    lbl_params.grid(row=input_frame.params_label_row, column=0, columnspan=3, sticky='w', padx=10)
+
+    lbl_doc = tk.Label(master=input_frame, text="DOCUMENTATION", **section_style)
+    lbl_doc.grid(row=input_frame.doc_label_row, column=0, columnspan=3, sticky='w', padx=10)
+
+    # Test Type Selection with modern styling
+    lbl_test = tk.Label(input_frame, text="Select Test Type:", **main_label_style)
     lbl_test.grid(row=input_frame.test_row, column=0, padx=5, pady=5)
     
     direction = tk.StringVar(value=0)
-    flat = tk.Radiobutton(master=input_frame, text="Flatness", variable=direction, value="flat", command=test_type_def)
+    flat = tk.Radiobutton(
+        input_frame,
+        text="Flatness",
+        variable=direction,
+        value="flat",
+        command=test_type_def,
+        **radio_style
+    )
     flat.grid(row=input_frame.test_row, column=1, padx=5, pady=5)
     
-    straight = tk.Radiobutton(master=input_frame, text="Straightness", variable=direction, value="straight", command=test_type_def)
+    straight = tk.Radiobutton(
+        input_frame,
+        text="Straightness",
+        variable=direction,
+        value="straight",
+        command=test_type_def,
+        **radio_style
+    )
     straight.grid(row=input_frame.test_row, column=2, padx=5, pady=5)
     
-    # Axis Name Input
-    lbl_axis = tk.Label(master=input_frame, text="Axis Name", width=25, height=1)
-    lbl_axis.grid(row=input_frame.axis_row, column=0, padx=5, pady=5)
+    # Input fields with modern styling
+    lbl_axis = tk.Label(input_frame, text="Axis Name", **main_label_style)
+    lbl_axis.grid(row=input_frame.axis_row, column=0, padx=5, pady=5, sticky='w')
     
     var_axis = tk.StringVar(value=axis_value)
-    ent_axis = tk.Entry(master=input_frame, textvariable=var_axis, width=25)
-    ent_axis.grid(row=input_frame.axis_row, column=1, padx=5, pady=5)
+    ent_axis = ttk.Entry(input_frame, textvariable=var_axis, style='Modern.TEntry')
+    ent_axis.grid(row=input_frame.axis_row, column=1, padx=5, pady=5, sticky='ew')
     
-    # Total Travel Input
-    lbl_travel = tk.Label(master=input_frame, text="Total Travel", width=25, height=1)
-    lbl_travel.grid(row=input_frame.travel_row, column=0, padx=5, pady=5)
+    # Total Travel Input with modern styling
+    lbl_travel = tk.Label(input_frame, text="Total Travel", **main_label_style)
+    lbl_travel.grid(row=input_frame.travel_row, column=0, padx=5, pady=5, sticky='w')
     
     var_travel = tk.DoubleVar(value=travel_value)
-    ent_travel = tk.Entry(master=input_frame, textvariable=var_travel, width=25)
-    ent_travel.grid(row=input_frame.travel_row, column=1, padx=5, pady=5)
+    ent_travel = ttk.Entry(input_frame, textvariable=var_travel, style='Modern.TEntry')
+    ent_travel.grid(row=input_frame.travel_row, column=1, padx=5, pady=5, sticky='ew')
     
-    # Step Size Input
-    lbl_step_size = tk.Label(master=input_frame, text="Step Size", width=25, height=1)
-    lbl_step_size.grid(row=input_frame.step_row, column=0, padx=5, pady=5)
+    # Step Size Input with modern styling
+    lbl_step_size = tk.Label(input_frame, text="Step Size", **main_label_style)
+    lbl_step_size.grid(row=input_frame.step_row, column=0, padx=5, pady=5, sticky='w')
     
     var_step = tk.DoubleVar(value=step_value)
-    ent_step_size = tk.Entry(master=input_frame, textvariable=var_step, width=25)
-    ent_step_size.grid(row=input_frame.step_row, column=1, padx=5, pady=5)
+    ent_step_size = ttk.Entry(input_frame, textvariable=var_step, style='Modern.TEntry')
+    ent_step_size.grid(row=input_frame.step_row, column=1, padx=5, pady=5, sticky='ew')
     
-    # Units Selection
-    lbl_units = tk.Label(master=input_frame, text = "Indicator Units:")
-    lbl_units.grid(row=input_frame.units_row, column=0, padx=5, pady=5)
+    # Units Selection with modern styling
+    lbl_units = tk.Label(input_frame, text="Indicator Units:", **main_label_style)
+    lbl_units.grid(row=input_frame.units_row, column=0, padx=5, pady=5, sticky='w')
     
     unit_var = tk.StringVar(value='\u03bCm')
     unit_var.trace_add('write', unit_def)
-    unit_options = ["\u03BCm", "in"]
-    unit_menu = ttk.OptionMenu(input_frame, unit_var, *unit_options)
-    unit_menu.grid(row=input_frame.units_row, column=1, padx=5, pady=5)
+    unit_menu = ttk.OptionMenu(
+        input_frame,
+        unit_var,
+        unit_var.get(),
+        *["\u03BCm", "in"],
+        style='Modern.TMenubutton'
+    )
+    unit_menu.grid(row=input_frame.units_row, column=1, padx=5, pady=5, sticky='ew')
     
-    # Stage Serial Number Input
-    lbl_st_serial = tk.Label(master=input_frame, text="Stage Serial Number", width=25, height=1)
-    lbl_st_serial.grid(row=input_frame.job_row, column=0, padx=5, pady=5)
+    # Documentation fields with modern styling
+    lbl_st_serial = tk.Label(input_frame, text="Stage Serial Number", **main_label_style)
+    lbl_st_serial.grid(row=input_frame.job_row, column=0, padx=5, pady=5, sticky='w')
     
     var_st_serial = tk.StringVar(value=st_serial_value)
-    ent_st_serial = tk.Entry(master=input_frame, textvariable=var_st_serial, width=25)
-    ent_st_serial.grid(row=input_frame.job_row, column=1, columnspan=3, padx=5, pady=5)
+    ent_st_serial = ttk.Entry(input_frame, textvariable=var_st_serial, style='Modern.TEntry')
+    ent_st_serial.grid(row=input_frame.job_row, column=1, columnspan=2, padx=5, pady=5, sticky='ew')
     
-    # Operator Input
-    lbl_op = tk.Label(master=input_frame, text="Operator", width=25, height=1)
-    lbl_op.grid(row=input_frame.op_row, column=0, padx=5, pady=5)
+    lbl_op = tk.Label(input_frame, text="Operator", **main_label_style)
+    lbl_op.grid(row=input_frame.op_row, column=0, padx=5, pady=5, sticky='w')
     
     var_op = tk.StringVar(value=op_value)
-    ent_op = tk.Entry(master=input_frame, textvariable=var_op, width=25)
-    ent_op.grid(row=input_frame.op_row, column=1, columnspan=3, padx=5, pady=5)
+    ent_op = ttk.Entry(input_frame, textvariable=var_op, style='Modern.TEntry')
+    ent_op.grid(row=input_frame.op_row, column=1, columnspan=2, padx=5, pady=5, sticky='ew')
     
-    # Stage Part Number Input
-    lbl_stage = tk.Label(master=input_frame, text="Stage Part Number", width=25, height=1)
-    lbl_stage.grid(row=input_frame.stage_row, column=0, padx=5, pady=5)
+    lbl_stage = tk.Label(input_frame, text="Stage Part Number", **main_label_style)
+    lbl_stage.grid(row=input_frame.stage_row, column=0, padx=5, pady=5, sticky='w')
     
     var_stage = tk.StringVar(value=stage_value)
-    ent_stage = tk.Entry(master=input_frame, textvariable=var_stage, width=25)
-    ent_stage.grid(row=input_frame.stage_row, column=1, columnspan=3, padx=5, pady=5)
+    ent_stage = ttk.Entry(input_frame, textvariable=var_stage, style='Modern.TEntry')
+    ent_stage.grid(row=input_frame.stage_row, column=1, columnspan=2, padx=5, pady=5, sticky='ew')
     
-    # Comments Input
-    lbl_comments = tk.Label(master=input_frame, text="Comments", width=25, height=1)
-    lbl_comments.grid(row=input_frame.comm_row, column=0, padx=5, pady=5)
+    lbl_comments = tk.Label(input_frame, text="Comments", **main_label_style)
+    lbl_comments.grid(row=input_frame.comm_row, column=0, padx=5, pady=5, sticky='w')
     
     var_comm = tk.StringVar(value=comm_value)
-    ent_comments = tk.Entry(master=input_frame, textvariable=var_comm, width=25)
-    ent_comments.grid(row=input_frame.comm_row, column=1, columnspan=3, padx=5, pady=5)
+    ent_comments = ttk.Entry(input_frame, textvariable=var_comm, style='Modern.TEntry')
+    ent_comments.grid(row=input_frame.comm_row, column=1, columnspan=2, padx=5, pady=5, sticky='ew')
     
-    # Import Data Button
-    btn_import = tk.Button(master=input_frame, text="Import Data", width=30, height=1, command=import_data)
-    btn_import.grid(row=input_frame.run_row, column=1, padx=5, pady=5)
+    # Action buttons with modern styling
+    btn_import = ttk.Button(
+        input_frame,
+        text="Import Data",
+        command=import_data,
+        style='Secondary.TButton'
+    )
+    btn_import.grid(row=input_frame.run_row, column=0, padx=5, pady=5, sticky='ew')
     
-    lbl_import_rot = tk.Label(master=input_frame, text='', anchor='w')
-    lbl_import_rot.grid(row=input_frame.run_row, column=1, padx=5, pady=5, columnspan=3)
-    
-    # Run and Open Plot Buttons
-    btn_run = tk.Button(master=input_frame, text="Run", width=25, height=1, command=start_test)
-    btn_run.grid(row=input_frame.run_row, column=0, padx=5, pady=5)
-    
-# =============================================================================
-#     btn_open = tk.Button(master=input_frame, text="Open Plot", width=25, height=1, command=open_Plot)
-#     btn_open.grid(row=input_frame.run_row, column=2, padx=5, pady=5)
-# =============================================================================
+    btn_run = ttk.Button(
+        input_frame,
+        text="Run Test",
+        command=start_test,
+        style='Primary.TButton'
+    )
+    btn_run.grid(row=input_frame.run_row, column=1, columnspan=2, padx=5, pady=5, sticky='ew')
     
     def on_closing():
         """
