@@ -177,7 +177,7 @@ class straightness_flatness():
             self.reenable_run_button()
             messagebox.showinfo(
                 'Test Complete',
-                f'Test complete. Results saved to O:\MA Planar Flatness Test\{self.st_serial}'
+                rf'Test complete. Results saved to O:\MA Planar Flatness Test\{self.st_serial}'
             )
         else:
             return
@@ -221,9 +221,9 @@ class straightness_flatness():
         # Detrend the data
         detrended_data = self.detrend_data(self.raw_forward_data)
         
-        # Update plot data and feedback
-        plot_data = f"data: {detrended_data[-1]}"
-        datafbk = f"feedback: {self.raw_pos[-1]}"
+        # Update plot data and feedback - send complete datasets
+        plot_data = f"data: {','.join(map(str, detrended_data))}"
+        datafbk = f"feedback: {','.join(map(str, self.raw_pos))}"
 
         # Send the data to the UI thread
         self.send_data(datafbk, plot_data)
@@ -240,10 +240,11 @@ class straightness_flatness():
     
     def detrend_data(self, data):
         """
-        Detrends the data by removing a linear trend.
+        Detrends the data by removing a linear trend and centers about zero.
 
         The detrending is done by performing a 1st-degree polynomial fit (linear fit)
         and then subtracting the fitted line from each point in the data.
+        After detrending, the mean is subtracted to center about zero.
 
         Parameters
         ----------
@@ -253,7 +254,7 @@ class straightness_flatness():
         Returns
         -------
         list
-            The detrended data
+            The detrended and centered data
         """
         # Prepare x values as indices
         x = np.arange(len(data))
@@ -269,8 +270,11 @@ class straightness_flatness():
 
             # Detrend the data by removing the trend from each point
             self.detrended_data = [yi - ti for yi, ti in zip(data, trend)]
+            
+            # Center about zero by subtracting the mean
+            mean_value = np.mean(self.detrended_data)
+            self.detrended_data = [y - mean_value for y in self.detrended_data]
         else:
-            #print("Not enough data points to calculate slope.")
             self.detrended_data = [0]
 
         return self.detrended_data

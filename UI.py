@@ -66,7 +66,7 @@ reverse_line = None
 server_running = True  # Add a global flag to control server loop
 
 # JSON file path to store user inputs
-USER_DATA_FILE = os.path.join(os.getcwd(), "user_data.json")
+USER_DATA_FILE = os.path.join(r"C:\Users\mechassy\Documents", "user_data.json")
 
 def save_user_inputs(data):
     """
@@ -482,13 +482,16 @@ def UI():
                     ax.autoscale_view()
                     canvas.draw()
     
-        # Initialize animation with modern interval
-        ani = FuncAnimation(fig, update_plot, interval=500)  # Smoother updates
+        # Initialize animation with modern interval and explicit save_count
+        ani = FuncAnimation(fig, update_plot, interval=500, cache_frame_data=False)
     
         def on_close(event):
             global is_plot_running, ani
-            if ani is not None:
-                ani.event_source.stop()
+            try:
+                if ani is not None and hasattr(ani, 'event_source') and ani.event_source is not None:
+                    ani.event_source.stop()
+            except Exception:
+                pass  # Ignore any errors during animation cleanup
             plt.close(fig)
             is_plot_running = False
             stop_server()
@@ -523,7 +526,6 @@ def UI():
                 try:
                     data = clientsocket.recv(1024)
                     if not data:
-                        #print("No data received, breaking out of the loop.")  # Debug statement
                         break
                     
                     data = data.decode('utf-8').split(',')
@@ -535,16 +537,16 @@ def UI():
                     # Process each item in the received data
                     for item in data:
                         if "feedback" in item:
-                            forward_fbk = item.split(":")[1].strip()
-                            x = float(forward_fbk)
-                            feedback.append(x)
-                            feedback_ready = True  # Set flag to indicate feedback has updated
+                            # Split the feedback string and convert to floats
+                            feedback_str = item.split(":")[1].strip()
+                            feedback = [float(x) for x in feedback_str.split(',')]
+                            feedback_ready = True
         
                         elif "data" in item:
-                            forward_data = item.split(":")[1].strip()
-                            y = float(forward_data)
-                            forward.append(y)
-                            data_ready = True  # Set flag to indicate data has updated
+                            # Split the data string and convert to floats
+                            data_str = item.split(":")[1].strip()
+                            forward = [float(x) for x in data_str.split(',')]
+                            data_ready = True
                         
                         elif 'clear' in item:
                             # Reset data

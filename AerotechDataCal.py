@@ -71,7 +71,7 @@ class data_and_cal:
 
     def set_file_paths(self, folder, file_suffix):
         self.start_path = 'O:/'  # Base path
-        search_str = 'MA Planar Flatness Test'  # Use the first 6 characters of the serial number
+        search_str = 'MA Flatness Test'  # Use the first 6 characters of the serial number
         self.folder_path = self.find_folder(self.start_path, search_str)
         self.data_file_path = os.path.join(self.folder_path, 'TestData', f'{self.st_serial}-{self.axis}', folder)
         os.makedirs(self.data_file_path, exist_ok=True)

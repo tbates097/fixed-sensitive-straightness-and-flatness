@@ -88,7 +88,7 @@ class aerotech_PDF():
         font_size_ax5 = max(8, ax5_height * 40)
         
         #Results Text Box
-        ax3.text(0.02,.7, 'Accuracy: {} arcsec'.format(round(self.pk_pk,3)), color = 'black', size=font_size_ax3)  
+        ax3.text(0.02,.7, 'Accuracy: {} microns'.format(round(self.pk_pk,3)), color = 'black', size=font_size_ax3)  
         
         #Comments Text Box
         ax4.text(0.02, .7, 'Stage Serial Number: {}'.format(self.st_serial), color = 'black', size=font_size_ax4)
@@ -150,11 +150,11 @@ class aerotech_PDF():
         fig.add_trace(accuracy_trace, row=1, col=1)
 
         fig.update_xaxes(title_text=f"Position ({self.units})", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
-        fig.update_yaxes(title_text="Accuracy (arcsec)", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
+        fig.update_yaxes(title_text="Accuracy (microns)", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
         
         # Results Text Box
         results_text = ""
-        results_text = f'Accuracy: {round(self.pk_pk,3)} arcsec'
+        results_text = f'Accuracy: {round(self.pk_pk,3)} microns'
                     
         fig.add_trace(go.Table(
             header=dict(values=["Results"], align='left'),
@@ -193,9 +193,9 @@ class aerotech_PDF():
 #         # Results Text Box
 #         results_text = ""
 #         if self.test_type != "Bidirectional":
-#             results_text = f'Accuracy: {self.pk_pk} arcsec'
+#             results_text = f'Accuracy: {self.pk_pk} microns'
 #         else:
-#             results_text = f'Accuracy: {self.pk_pk} arcsec<br>Repeat: {self.rep} arcsec'
+#             results_text = f'Accuracy: {self.pk_pk} microns<br>Repeat: {self.rep} microns'
 #                 
 #         fig.add_trace(go.Table(
 #             header=dict(values=["Results"], align='left'),
@@ -230,7 +230,7 @@ class aerotech_PDF():
 
     def set_file_paths(self, folder, file_suffix):
         self.start_path = 'O:/'  # Base path
-        search_str = 'MA Planar Flatness Test'  # Use the first 6 characters of the serial number
+        search_str = 'MA Flatness Test'  # Use the first 6 characters of the serial number
         self.folder_path = self.find_folder(self.start_path, search_str)
         self.pdf_file_path = os.path.join(self.folder_path, 'Plots', f'{self.st_serial}-{self.axis}', folder)
         os.makedirs(self.pdf_file_path, exist_ok=True)
