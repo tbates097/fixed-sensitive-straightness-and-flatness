@@ -473,17 +473,24 @@ def UI():
         def update_plot(frame):
             """
             Update function for the animation.
+            Processes any new data in the queue and updates the plot accordingly.
             """
-            while not forward_queue.empty():
-                feedback, data = forward_queue.get()
-                if feedback and data:
-                    forward_line.set_data(feedback, data)
-                    ax.relim()
-                    ax.autoscale_view()
-                    canvas.draw()
+            try:
+                while not forward_queue.empty():
+                    feedback, data = forward_queue.get_nowait()
+                    if feedback and data:
+                        forward_line.set_data(feedback, data)
+                        ax.relim()
+                        ax.autoscale_view()
+                        canvas.draw_idle()  # Use draw_idle instead of draw for better performance
+            except queue.Empty:
+                pass  # Queue is empty, nothing to update
+            except Exception as e:
+                print(f"Error in plot update: {e}")
+            return forward_line,  # Return the line artist for the animation
     
         # Initialize animation with modern interval and explicit save_count
-        ani = FuncAnimation(fig, update_plot, interval=500, cache_frame_data=False)
+        ani = FuncAnimation(fig, update_plot, interval=100, blit=True, cache_frame_data=False)
     
         def on_close(event):
             global is_plot_running, ani

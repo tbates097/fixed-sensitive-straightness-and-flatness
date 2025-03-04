@@ -253,6 +253,7 @@ class straightness_flatness():
         For live updates (is_final=False):
         - Uses a simple two-point line between first and current point
         - Shows relative deviation from this line
+        - Centers the deviations about zero
         
         For final calculation (is_final=True):
         - Performs proper polynomial fit using all points
@@ -283,19 +284,24 @@ class straightness_flatness():
             print(f"Positions: {x}")
             print(f"Raw data: {data}")
 
-            coefficients = np.polyfit(x, data, 1)
+            # Convert data to numpy arrays for better handling
+            x_array = np.array(x)
+            y_array = np.array(data)
+
+            # Fit a line to the data
+            coefficients = np.polyfit(x_array, y_array, 1)
             slope = coefficients[0]
             intercept = coefficients[1]
             
             print(f"Fitted line: y = {slope:.6f}x + {intercept:.6f}")
             
             # Calculate and remove trend
-            trend = [slope * xi + intercept for xi in x]
-            self.detrended_data = [yi - ti for yi, ti in zip(data, trend)]
+            trend = slope * x_array + intercept
+            detrended = y_array - trend
             
             # Center about zero
-            mean_value = np.mean(self.detrended_data)
-            self.detrended_data = [y - mean_value for y in self.detrended_data]
+            mean_value = np.mean(detrended)
+            self.detrended_data = list(detrended - mean_value)
             
             # Calculate final statistics
             min_val = min(self.detrended_data)
@@ -306,15 +312,23 @@ class straightness_flatness():
         else:
             # Live update - use simple two-point line
             if len(data) >= 2:
+                # Convert to numpy arrays for better handling
+                x_array = np.array(x)
+                y_array = np.array(data)
+                
                 # Calculate slope between first and current point
-                x1, x2 = x[0], x[-1]
-                y1, y2 = data[0], data[-1]
+                x1, x2 = x_array[0], x_array[-1]
+                y1, y2 = y_array[0], y_array[-1]
                 slope = (y2 - y1) / (x2 - x1) if x2 != x1 else 0
                 intercept = y1 - slope * x1
                 
                 # Calculate deviations from this line
-                trend = [slope * xi + intercept for xi in x]
-                self.detrended_data = [yi - ti for yi, ti in zip(data, trend)]
+                trend = slope * x_array + intercept
+                detrended = y_array - trend
+                
+                # Center about zero
+                mean_value = np.mean(detrended)
+                self.detrended_data = list(detrended - mean_value)
             else:
                 self.detrended_data = [0]
 
