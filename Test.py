@@ -91,20 +91,23 @@ class straightness_flatness():
     def setup_test(self, reenable_run_button):
         """
         Setup the test parameters and start the test.
-
-        This function creates lists to store the positions and data, and
-        initializes the results dictionary. It also sets the dwell time
-        and number of points to test. Finally, it calls the read_data
-        function to start the test.
         """
         self.reenable_run_button = reenable_run_button
-        self.steps = []  # Create list of positions
+        
+        # Clear any existing data
+        self.steps = []
         self.raw_pos = []
         self.raw_forward_data = []
         self.data_accuracy = []
-        self.results = {}  # Create Dictionary for averages and relative positions
+        self.results = {}
+        self.detrended_data = [0]
+        
+        # Send clear signal if socket exists
+        if hasattr(self, 'client_socket') and self.client_socket:
+            self.clear_data()
+        
         self.dwell = 2  # Dwell time in seconds
-        self.num_points = int((self.travel / self.step_size) + 1)  # Number of points to test
+        self.num_points = int((self.travel / self.step_size) + 1)
 
         # Create list of positions
         self.steps = [round(-self.travel + i * self.step_size, 2) for i in range(self.num_points)]
@@ -138,7 +141,6 @@ class straightness_flatness():
         if start:
             time.sleep(2)
             self.connect_to_server()
-            #self.prompt_user('Starting Test...')
             
             # Set the rounding decimal based on the units
             if self.units == 'mm':
@@ -166,6 +168,10 @@ class straightness_flatness():
                 
                 if len(self.raw_pos) == self.num_points:
                     break
+                    
+            # Perform final detrending calculation
+            self.detrended_data = self.detrend_data(self.raw_forward_data, is_final=True)
+            
             self.current_date = datetime.now().strftime("%Y-%m-%d")
             self.current_time = datetime.now().strftime("%H:%M:%S")
             data_file = data_and_cal(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.op, forward_data=self.raw_forward_data)
@@ -177,7 +183,7 @@ class straightness_flatness():
             self.reenable_run_button()
             messagebox.showinfo(
                 'Test Complete',
-                f'Test complete. Results saved to O:\MA Planar Flatness Test\{self.st_serial}'
+                rf'Test complete. Results saved to O:\MA Planar Flatness Test\{self.st_serial}'
             )
         else:
             return
@@ -211,89 +217,113 @@ class straightness_flatness():
         """
         Records the data from the serial device and processes it
         
-        Records the data from the serial device and detrends it. The
-        detrended data is then used to calculate the accuracy of the
-        data. The accuracy is then displayed on the GUI.
+        Records the data from the serial device and sends the current point
+        and position to the UI for plotting. The UI will handle detrending
+        and data accumulation.
         """
         # Append the new reading
         self.raw_forward_data.append(data)
-
-        # Detrend the data
+        
+        # Calculate detrended data before sending
         detrended_data = self.detrend_data(self.raw_forward_data)
         
-        # Update plot data and feedback
-        plot_data = f"data: {detrended_data[-1]}"
-        datafbk = f"feedback: {self.raw_pos[-1]}"
-
+        # Send only the current position and data point
+        current_pos = self.raw_pos[-1]
+        
+        # Format messages for single points
+        plot_data = f"data:{detrended_data[-1]}"
+        datafbk = f"feedback:{current_pos}"
+        
         # Send the data to the UI thread
-        self.send_data(datafbk, plot_data)
-    
-        # Calculate accuracy based on detrended data
-        self.data_accuracy.append(self.calculate_accuracy(detrended_data))
-    
-        # Calculate and display the peak-to-peak value of the detrended data
-        self.peak_to_peak = max(detrended_data) - min(detrended_data)
-        self.accuracy = str(round(self.peak_to_peak, 4))
-    
-        # Display accuracy results
-        self.display_results(f'{self.accuracy}')
-    
-    def detrend_data(self, data):
-        """
-        Detrends the data by removing a linear trend.
+        self.send_data()
 
-        The detrending is done by performing a 1st-degree polynomial fit (linear fit)
-        and then subtracting the fitted line from each point in the data.
+        # Calculate and display the peak-to-peak value of the raw data
+        peak_to_peak = max(detrended_data) - min(detrended_data)
+        accuracy = str(round(peak_to_peak, 4))
+
+        # Display accuracy results
+        self.display_results(f'{accuracy}')
+    
+    def detrend_data(self, data, is_final=False):
+        """
+        Detrends the data by removing a linear trend and centers about zero.
+        
+        For live updates (is_final=False):
+        - Uses a simple two-point line between first and current point
+        - Shows relative deviation from this line
+        - Centers the deviations about zero
+        
+        For final calculation (is_final=True):
+        - Performs proper linear fit using all points
+        - Removes trend and centers about zero
 
         Parameters
         ----------
         data : list
             The data to be detrended
+        is_final : bool
+            Whether this is the final calculation (True) or a live update (False)
 
         Returns
         -------
         list
-            The detrended data
+            The detrended and centered data
         """
-        # Prepare x values as indices
-        x = np.arange(len(data))
+        if len(data) <= 1:
+            self.detrended_data = [0]
+            return self.detrended_data
 
-        if len(data) > 1:
-            # Perform a 1st-degree polynomial fit (linear fit)
-            coefficients = np.polyfit(x, data, 1)
+        x = self.raw_pos
+        
+        if is_final:
+            # Convert data to numpy arrays for better handling
+            x_array = np.array(x)
+            y_array = np.array(data)
+
+            # Fit a line to the data
+            coefficients = np.polyfit(x_array, y_array, 1)
             slope = coefficients[0]
             intercept = coefficients[1]
-
-            # Calculate trend using the fitted line (slope and intercept)
-            trend = [slope * xi + intercept for xi in x]
-
-            # Detrend the data by removing the trend from each point
-            self.detrended_data = [yi - ti for yi, ti in zip(data, trend)]
+            
+            # Calculate the linear trend
+            trend = slope * x_array + intercept
+            
+            # Remove trend
+            detrended = y_array - trend
+            
+            # Center about zero
+            mean_value = np.mean(detrended)
+            self.detrended_data = list(detrended - mean_value)
+            
+            # Calculate final statistics
+            min_val = min(self.detrended_data)
+            max_val = max(self.detrended_data)
+            self.peak_to_peak = max_val - min_val
+            
         else:
-            #print("Not enough data points to calculate slope.")
-            self.detrended_data = [0]
+            # Live update - use simple two-point line
+            if len(data) >= 2:
+                # Convert to numpy arrays for better handling
+                x_array = np.array(x)
+                y_array = np.array(data)
+                
+                # Calculate slope between first and current point
+                x1, x2 = x_array[0], x_array[-1]
+                y1, y2 = y_array[0], y_array[-1]
+                slope = (y2 - y1) / (x2 - x1) if x2 != x1 else 0
+                intercept = y1 - slope * x1
+                
+                # Calculate deviations from this line
+                trend = slope * x_array + intercept
+                detrended = y_array - trend
+                
+                # Center about zero
+                mean_value = np.mean(detrended)
+                self.detrended_data = list(detrended - mean_value)
+            else:
+                self.detrended_data = [0]
 
         return self.detrended_data
-
-    def calculate_accuracy(self, data):
-        """
-        Calculates the accuracy metric for a data set.
-
-        The accuracy metric is the peak-to-peak (max - min) of the data set.
-
-        Parameters
-        ----------
-        data : list
-            The data for which to calculate the accuracy metric
-
-        Returns
-        -------
-        float
-            The accuracy metric of the data set
-        """
-        # Calculate peak-to-peak as max - min for the accuracy metric
-        data_min, data_max = min(data), max(data)
-        return data_max - data_min
     
     def prompt_user(self, message):
         """
@@ -444,39 +474,32 @@ class straightness_flatness():
         print("Failed to connect to server after multiple attempts.")
         return None
 
-
-    def send_data(self, x, y):
+    def send_data(self):
         """
-        Sends x and y data to the server via an established socket connection.
-
-        Parameters
-        ----------
-        x : float or int
-            The x-coordinate data to send.
-        y : float or int
-            The y-coordinate data to send.
-
-        Notes
-        -----
-        The function encodes the data as a UTF-8 string in the format "x,y\n" before sending.
-        If there is a socket error, the client socket will be closed and set to None.
-        A 2-second delay is added after sending the data.
+        Sends the current data point to the server for plotting.
         """
-        # Format the message with x and y values and encode it
-        message = f"{x},{y}\n".encode('utf-8')
-        
         try:
-            # Attempt to send the encoded message through the socket
-            self.client_socket.sendall(message)
+            # Send the current position
+            pos_data = f"feedback:{self.raw_pos[-1]}"
+            self.client_socket.send(pos_data.encode())
+            
+            # Send the current measurement
+            plot_data = f"data:{self.detrended_data[-1]}"
+            self.client_socket.send(plot_data.encode())
+            
         except socket.error as e:
-            # Handle any socket errors that occur during send
-            print(f"Failed to send data: {e}")
-            # Close the client socket and reset it on error
+            print(f"Error sending data: {e}")
             self.client_socket.close()
-            self.client_socket = None
         
-        # Delay to ensure data is sent in intervals
-        time.sleep(2)
+    def clear_data(self):
+        """
+        Sends a clear signal to reset the plot data.
+        """
+        try:
+            self.client_socket.send("clear".encode())
+        except socket.error as e:
+            print(f"Error sending clear signal: {e}")
+            self.client_socket.close()
 
     def manual_data_box(self):
         """
@@ -493,64 +516,29 @@ class straightness_flatness():
     
     def cleanup_data(self):
         """
-        Clears the data lists to free up memory after a test run.
-
-        The lists that are cleared are the raw data lists, the forward and reverse data lists, and the accuracy lists.
+        Clears all data lists to free up memory after a test run.
         """
-        self.Xdir.clear()
-        self.Ydir.clear()
-        self.raw_for_pos.clear()
-        self.raw_rev_pos.clear()
-        self.for_pos_fbk.clear()
-        self.rev_pos_fbk.clear()
-        self.forward_X.clear()
-        self.forward_Y.clear()
-        self.reverse_X.clear()
-        self.reverse_Y.clear()
-        self.for_rev_X.clear()
-        self.for_rev_Y.clear()
-        self.data_accuracy_X.clear()
-        self.data_accuracy_Y.clear()
+        self.raw_pos.clear()
+        self.raw_forward_data.clear()
+        self.data_accuracy.clear()
+        self.detrended_data = [0]
+        self.results.clear()
 
-        #print("Data lists cleared to free up memory.")
-        
-        
     def cleanup_resources(self):
         """
-        Cleans up resources such as threads, connections, and resets global states.
-
-        This function is called at the end of a test run to free up memory and
-        ensure that any resources are properly cleaned up.
+        Cleans up resources such as connections and resets data.
         """
-        # Clean up threads
-        if self.plot_thread and self.plot_thread.is_alive():
-            try:
-                self.plot_thread.join(timeout=1)
-            except RuntimeError:
-                pass
-        self.plot_thread = None
-
         # Clean up connections
-        if self.client_socket:
-            self.client_socket.close()
-        self.client_socket = None
+        if hasattr(self, 'client_socket') and self.client_socket:
+            try:
+                self.clear_data()  # Send clear signal to UI
+                self.client_socket.close()
+            except:
+                pass
+            self.client_socket = None
 
-        # Reset global states
-        self.Xdir.clear()
-        self.Ydir.clear()
-        self.raw_for_pos.clear()
-        self.raw_rev_pos.clear()
-        self.for_pos_fbk.clear()
-        self.rev_pos_fbk.clear()
-        self.forward_X.clear()
-        self.forward_Y.clear()
-        self.reverse_X.clear()
-        self.reverse_Y.clear()
-        self.for_rev_X.clear()
-        self.for_rev_Y.clear()
-        self.data_accuracy_X.clear()
-        self.data_accuracy_Y.clear()
+        # Clear all data
+        self.cleanup_data()
 
-        # Force garbage collection to free up memory
-        gc.collect()  
-        #print("Garbage collection completed.")
+        # Force garbage collection
+        gc.collect()
