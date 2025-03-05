@@ -527,7 +527,15 @@ def UI():
             """
             Handles incoming data from the client socket and categorizes it into forward or reverse data.
             """
-            global feedback, forward
+            global feedback, forward, rawforward
+            
+            # Initialize data lists if they don't exist
+            if 'rawforward' not in globals():
+                rawforward = []
+            if 'feedback' not in globals():
+                feedback = []
+            if 'forward' not in globals():
+                forward = []
             
             while True:
                 try:
@@ -537,41 +545,55 @@ def UI():
                     
                     data = data.decode('utf-8').split(',')
                     
-                    # Flags to indicate readiness of both data lists
-                    feedback_ready = False
-                    data_ready = False
-        
                     # Process each item in the received data
                     for item in data:
-                        if "feedback" in item:
-                            # Split the feedback string and convert to floats
-                            feedback_str = item.split(":")[1].strip()
-                            feedback = [float(x) for x in feedback_str.split(',')]
-                            feedback_ready = True
-        
-                        elif "data" in item:
-                            # Split the data string and convert to floats
-                            data_str = item.split(":")[1].strip()
-                            forward = [float(x) for x in data_str.split(',')]
-                            data_ready = True
-                        
-                        elif 'clear' in item:
-                            # Reset data
+                        if 'clear' in item:
+                            # Reset all data lists
                             rawforward.clear()
                             feedback.clear()
                             forward.clear()
-        
-                    # Only enqueue if both feedback and forward data have updated
-                    if feedback_ready and data_ready:
-                        forward_queue.put((feedback.copy(), forward.copy()))
-        
+                            # Put empty data in queue to clear plot
+                            forward_queue.put(([], []))
+                            continue
+                            
+                        if "feedback" in item:
+                            # Get the position value
+                            pos = float(item.split(":")[1].strip())
+                            feedback.append(pos)
+                            
+                        elif "data" in item:
+                            # Get the measurement value
+                            value = float(item.split(":")[1].strip())
+                            rawforward.append(value)
+                            
+                            # Calculate detrended and centered data
+                            if len(rawforward) >= 2:
+                                # Calculate slope between first and current point
+                                x1, x2 = feedback[0], feedback[-1]
+                                y1, y2 = rawforward[0], rawforward[-1]
+                                slope = (y2 - y1) / (x2 - x1) if x2 != x1 else 0
+                                intercept = y1 - slope * x1
+                                
+                                # Calculate trend for all points
+                                trend = [slope * x + intercept for x in feedback]
+                                
+                                # Remove trend and center
+                                detrended = [y - t for y, t in zip(rawforward, trend)]
+                                mean_value = sum(detrended) / len(detrended)
+                                forward = [d - mean_value for d in detrended]
+                            else:
+                                forward = [0]
+                            
+                            # Put the complete datasets in the queue for plotting
+                            forward_queue.put((feedback.copy(), forward.copy()))
+
                 except socket.error as e:
                     print(f"Socket error: {e}")
                     break
                 except Exception as e:
                     print(f"Error: {e}")
                     break
-        
+
             clientsocket.close()
         
         def server_loop():
