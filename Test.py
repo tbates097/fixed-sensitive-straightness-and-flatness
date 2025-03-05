@@ -88,11 +88,17 @@ class straightness_flatness():
         self.text_logger = TextLogger(text_widget)
         sys.stdout = self.text_logger
         
-    def setup_test(self, reenable_run_button):
+    def setup_test(self, plot_callback=None):
         """
         Setup the test parameters and start the test.
+        
+        Parameters
+        ----------
+        plot_callback : function, optional
+            Callback function to update the plot. Takes three parameters:
+            positions, measurements, and detrended data.
         """
-        self.reenable_run_button = reenable_run_button
+        self.plot_callback = plot_callback
         
         # Clear any existing data
         self.steps = []
@@ -101,10 +107,6 @@ class straightness_flatness():
         self.data_accuracy = []
         self.results = {}
         self.detrended_data = [0]
-        
-        # Send clear signal if socket exists
-        if hasattr(self, 'client_socket') and self.client_socket:
-            self.clear_data()
         
         self.dwell = 2  # Dwell time in seconds
         self.num_points = int((self.travel / self.step_size) + 1)
@@ -140,7 +142,6 @@ class straightness_flatness():
         
         if start:
             time.sleep(2)
-            self.connect_to_server()
             
             # Set the rounding decimal based on the units
             if self.units == 'mm':
@@ -172,6 +173,10 @@ class straightness_flatness():
             # Perform final detrending calculation
             self.detrended_data = self.detrend_data(self.raw_forward_data, is_final=True)
             
+            # Update plot one final time with the final detrended data
+            if self.plot_callback:
+                self.plot_callback(self.raw_pos, self.raw_forward_data, self.detrended_data)
+            
             self.current_date = datetime.now().strftime("%Y-%m-%d")
             self.current_time = datetime.now().strftime("%H:%M:%S")
             data_file = data_and_cal(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.op, forward_data=self.raw_forward_data)
@@ -180,12 +185,16 @@ class straightness_flatness():
             pdf_file = aerotech_PDF(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.comments, self.travel, self.op, forward=self.detrended_data, pk_pk=self.peak_to_peak)
             pdf_file.planar_pdf()
 
-            self.reenable_run_button()
+            # Re-enable the run button in the UI
+            self.window.after(0, lambda: self.window.nametowidget('.!frame.!button').config(state=tk.NORMAL))
+            
             messagebox.showinfo(
                 'Test Complete',
                 rf'Test complete. Results saved to O:\MA Planar Flatness Test\{self.st_serial}'
             )
         else:
+            # Re-enable the run button if test is cancelled
+            self.window.after(0, lambda: self.window.nametowidget('.!frame.!button').config(state=tk.NORMAL))
             return
     def update_position_feedback(self):
         """
@@ -217,26 +226,19 @@ class straightness_flatness():
         """
         Records the data from the serial device and processes it
         
-        Records the data from the serial device and sends the current point
-        and position to the UI for plotting. The UI will handle detrending
-        and data accumulation.
+        Records the data from the serial device and updates the plot through
+        the callback function if provided.
         """
         # Append the new reading
         self.raw_forward_data.append(data)
         
-        # Calculate detrended data before sending
+        # Calculate detrended data
         detrended_data = self.detrend_data(self.raw_forward_data)
         
-        # Send only the current position and data point
-        current_pos = self.raw_pos[-1]
+        # Update plot through callback if provided
+        if self.plot_callback:
+            self.plot_callback(self.raw_pos, self.raw_forward_data, detrended_data)
         
-        # Format messages for single points
-        plot_data = f"data:{detrended_data[-1]}"
-        datafbk = f"feedback:{current_pos}"
-        
-        # Send the data to the UI thread
-        self.send_data()
-
         # Calculate and display the peak-to-peak value of the raw data
         peak_to_peak = max(detrended_data) - min(detrended_data)
         accuracy = str(round(peak_to_peak, 4))
@@ -526,17 +528,8 @@ class straightness_flatness():
 
     def cleanup_resources(self):
         """
-        Cleans up resources such as connections and resets data.
+        Cleans up resources and resets data.
         """
-        # Clean up connections
-        if hasattr(self, 'client_socket') and self.client_socket:
-            try:
-                self.clear_data()  # Send clear signal to UI
-                self.client_socket.close()
-            except:
-                pass
-            self.client_socket = None
-
         # Clear all data
         self.cleanup_data()
 
