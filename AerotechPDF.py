@@ -24,7 +24,7 @@ from Logger import TextLogger
 from AerotechFormat import AerotechFormat
 
 class aerotech_PDF():
-    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, comments, travel, oper, **kwargs):
+    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, comments, travel, oper, rounding, **kwargs):
         self.test_type = test_type
         self.st_serial = st_serial
         self.current_date = current_date
@@ -37,6 +37,7 @@ class aerotech_PDF():
         self.comments = comments
         self.travel = travel
         self.oper = oper
+        self.rounding = rounding
         
         # Establish kwargs
         self.forward = kwargs.get('forward', None)
@@ -72,7 +73,7 @@ class aerotech_PDF():
         ax_logo, ax1, ax3, ax4, ax5 = axes  # Unpack all axes
         
         ax1.set_title(f'{self.test_type}', fontproperties=title_font)
-        ax1.set_ylabel('Accuracy (microns)', fontproperties=label_font)
+        ax1.set_ylabel(f'Accuracy ({self.units})', fontproperties=label_font)
         ax1.set_xlabel('Position (mm)', fontproperties=label_font)
        
         ax1.plot(self.for_pos_fbk, self.forward, '-b', label='Accuracy', marker='o')
@@ -89,7 +90,7 @@ class aerotech_PDF():
         font_size_ax5 = max(8, ax5_height * 40)
         
         #Results Text Box
-        ax3.text(0.02,.7, 'Accuracy: {} microns'.format(round(self.pk_pk,3)), color = 'black', size=font_size_ax3)  
+        ax3.text(0.02,.7, f'Accuracy: {round(self.pk_pk,3)} {self.units}', color = 'black', size=font_size_ax3)  
         
         #Comments Text Box
         ax4.text(0.02, .7, 'Stage Serial Number: {}'.format(self.st_serial), color = 'black', size=font_size_ax4)
@@ -150,12 +151,12 @@ class aerotech_PDF():
         accuracy_trace = go.Scatter(x=self.for_pos_fbk, y=forward, mode='lines+markers', name='Forward', marker=dict(color='blue'))
         fig.add_trace(accuracy_trace, row=1, col=1)
 
-        fig.update_xaxes(title_text=f"Position ({self.units})", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
-        fig.update_yaxes(title_text="Accuracy (microns)", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
+        fig.update_xaxes(title_text="Position (mm)", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
+        fig.update_yaxes(title_text=f"Accuracy ({self.units})", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
         
         # Results Text Box
         results_text = ""
-        results_text = f'Accuracy: {round(self.pk_pk,3)} microns'
+        results_text = f'Accuracy: {round(self.pk_pk, self.rounding)} {self.units}'
                     
         fig.add_trace(go.Table(
             header=dict(values=["Results"], align='left'),

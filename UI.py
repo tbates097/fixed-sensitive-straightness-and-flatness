@@ -344,7 +344,6 @@ def UI():
             btn_run.config(state=tk.DISABLED)
             
             # Get test parameters
-            axis = str(var_axis.get())
             step_size = float(var_step.get())
             travel = float(var_travel.get())
             st_serial = str(var_st_serial.get())
@@ -366,7 +365,7 @@ def UI():
                 plot_manager.update_plot(positions, measurements, detrended)
             
             # Start the test with the callback
-            sf_test.setup_test(on_data_update)
+            sf_test.setup_test(reenable_run_button, on_data_update)
             
         except Exception as e:
             messagebox.showerror("Error", f"Failed to start test: {str(e)}")
@@ -389,7 +388,7 @@ def UI():
         try:
             cleanup_resources()
             save_user_inputs({
-                "axis_name": var_axis.get(),
+                "axis": axis,
                 "travel": var_travel.get(),
                 "step_size": var_step.get(),
                 "units": units,
@@ -483,14 +482,25 @@ def UI():
             units = 'in'
         else:
             units = 'None'
-            
+
+    def axis_def(*args):
+        """
+        Defines the axis based on the user's selection.
+        """
+        global axis
+        if var_axis.get() == "Upper":
+            axis = "Upper"
+        elif var_axis.get() == "Lower":
+            axis = "Lower"
+        else:
+            axis = "None"
+
     def import_data():
         """
         Imports data from a file and runs the straightness/flatness test.
         """
         try:
             # Get test parameters
-            axis = str(var_axis.get())
             step_size = float(var_step.get())
             travel = float(var_travel.get())
             st_serial = str(var_st_serial.get())
@@ -512,6 +522,13 @@ def UI():
             messagebox.showerror("Error", f"Failed to import data: {str(e)}")
         finally:
             cleanup_resources()
+
+    def reenable_run_button():
+        """
+        Re-enables the 'Run' button in the UI.
+        """
+        btn_run.config(state=tk.NORMAL)
+        #print("Run button re-enabled.")  
 
     # Add section headers
     lbl_config = tk.Label(master=input_frame, text="CONFIGURATION", **section_style)
@@ -549,12 +566,19 @@ def UI():
     straight.grid(row=input_frame.test_row, column=2, padx=5, pady=5)
     
     # Input fields with modern styling
-    lbl_axis = tk.Label(input_frame, text="Axis Name", **main_label_style)
+    lbl_axis = tk.Label(input_frame, text="Axis", **main_label_style)
     lbl_axis.grid(row=input_frame.axis_row, column=0, padx=5, pady=5, sticky='w')
     
-    var_axis = tk.StringVar(value=axis_value)
-    ent_axis = ttk.Entry(input_frame, textvariable=var_axis, style='Modern.TEntry')
-    ent_axis.grid(row=input_frame.axis_row, column=1, padx=5, pady=5, sticky='ew')
+    var_axis = tk.StringVar(value="Lower")
+    var_axis.trace_add('write', axis_def)
+    axis_menu = ttk.OptionMenu(
+        input_frame,
+        var_axis,
+        var_axis.get(),
+        *["Upper", "Lower"],
+        style='Modern.TMenubutton'
+    )
+    axis_menu.grid(row=input_frame.axis_row, column=1, padx=5, pady=5, sticky='ew')
     
     # Total Travel Input with modern styling
     lbl_travel = tk.Label(input_frame, text="Total Travel", **main_label_style)

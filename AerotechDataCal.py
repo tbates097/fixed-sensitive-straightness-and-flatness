@@ -22,7 +22,7 @@ class data_and_cal:
     This script will import values from A1 to use to populate Aerotech Standard Cal and data files.
     """
 
-    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, oper, **kwargs):
+    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, oper, rounding, **kwargs):
         self.test_type = test_type
         self.st_serial = st_serial
         self.current_date = current_date
@@ -33,6 +33,7 @@ class data_and_cal:
         self.for_pos_fbk = for_pos_fbk
         self.units = units
         self.oper = oper
+        self.rounding = rounding
     
         self.set_kwargs(kwargs)
 
@@ -133,9 +134,12 @@ class data_and_cal:
         combined_data = self.forward_data
         combined_fbk = self.for_pos_fbk
 
-        round_func = lambda x: round(float(x), 3) if self.units == 'deg' else round(float(x), 12)
-        combined_fbk = list(map(str, map(round_func, combined_fbk)))
-        combined_data = list(map(str, map(round_func, combined_data)))
+        # Position data (always in mm) - round to 1 decimal if step size is fractional, otherwise 0
+        pos_round = 1 if self.step_size % 1 != 0 else 0
+        combined_fbk = list(map(str, map(lambda x: round(float(x), pos_round), combined_fbk)))
+        
+        # Measurement data - use self.rounding which contains the correct value (3 or 6)
+        combined_data = list(map(str, map(lambda x: round(float(x), self.rounding), combined_data)))
 
         return combined_fbk, combined_data
     
