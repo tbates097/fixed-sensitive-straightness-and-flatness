@@ -68,7 +68,7 @@ reverse_line = None
 server_running = True  # Add a global flag to control server loop
 
 # JSON file path to store user inputs
-USER_DATA_FILE = os.path.join(r"C:\Users\mechassy\Documents", "user_data.json")
+USER_DATA_FILE = os.path.join(os.environ["USERPROFILE"], "Documents", "user_data.json")
 
 # Keep existing global variables but remove those now handled by managers
 global test_manager, plot_manager
