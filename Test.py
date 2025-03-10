@@ -85,6 +85,9 @@ class straightness_flatness():
         self.text_widget = text_widget
         self.window = window
 
+        # Set the rounding decimal based on the units
+        self.rounding = 3 if self.units == 'mm' else 6
+
         self.text_logger = TextLogger(text_widget)
         sys.stdout = self.text_logger
         
@@ -148,12 +151,6 @@ class straightness_flatness():
         if start:
             time.sleep(2)
             
-            # Set the rounding decimal based on the units
-            if self.units == 'mm':
-                self.rounding = 0
-            else:
-                self.rounding = 4
-            
             # Initialize the position list
             self.raw_pos = []
             self.raw_pos.append(0)
@@ -184,10 +181,10 @@ class straightness_flatness():
             
             self.current_date = datetime.now().strftime("%Y-%m-%d")
             self.current_time = datetime.now().strftime("%H:%M:%S")
-            data_file = data_and_cal(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.op, forward_data=self.raw_forward_data)
+            data_file = data_and_cal(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.op, self.rounding, forward_data=self.raw_forward_data)
             data_file.basic_data_file()
 
-            pdf_file = aerotech_PDF(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.comments, self.travel, self.op, forward=self.detrended_data, pk_pk=self.peak_to_peak)
+            pdf_file = aerotech_PDF(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.comments, self.travel, self.op, self.rounding, forward=self.detrended_data, pk_pk=self.peak_to_peak)
             pdf_file.planar_pdf()
 
             # Re-enable the run button in the UI
@@ -246,7 +243,7 @@ class straightness_flatness():
         
         # Calculate and display the peak-to-peak value of the raw data
         peak_to_peak = max(detrended_data) - min(detrended_data)
-        accuracy = str(round(peak_to_peak, 4))
+        accuracy = str(round(peak_to_peak, self.rounding))
 
         # Display accuracy results
         self.display_results(f'{accuracy}')
