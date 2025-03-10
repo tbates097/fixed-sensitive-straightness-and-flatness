@@ -18,7 +18,7 @@ def show_splash():
     progress.start()
 
     def close_splash():
-        time.sleep(3)  # Simulate loading time
+        time.sleep(5)  # Simulate loading time
         splash.quit()  # Use quit to exit the main loop
 
     threading.Thread(target=close_splash).start()

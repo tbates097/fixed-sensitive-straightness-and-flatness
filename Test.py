@@ -88,7 +88,7 @@ class straightness_flatness():
         self.text_logger = TextLogger(text_widget)
         sys.stdout = self.text_logger
         
-    def setup_test(self, plot_callback=None):
+    def setup_test(self, reenable_run_button, plot_callback=None):
         """
         Setup the test parameters and start the test.
         
@@ -99,6 +99,7 @@ class straightness_flatness():
             positions, measurements, and detrended data.
         """
         self.plot_callback = plot_callback
+        self.reenable_run_button = reenable_run_button
         
         # Clear any existing data
         self.steps = []
@@ -116,6 +117,10 @@ class straightness_flatness():
 
         # Initialize the serial communication
         self.read_data = serial_com(self.dwell, self.text_widget, units=self.units)
+        if self.read_data.USB_port is None:
+            messagebox.showerror("USB Error", "USB port not found. Please install driver and run the program again")
+            self.reenable_run_button()
+            return
 
         # Start the test
         self.test()
