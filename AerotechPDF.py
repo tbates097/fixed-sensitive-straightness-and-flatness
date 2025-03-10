@@ -16,6 +16,7 @@ from matplotlib import font_manager as fm
 from collections import deque
 import gc
 import sys
+from datetime import datetime
 
 sys.path.append(r"K:\10. Released Software\Systems Manufacturing Support\Shared")
 #sys.path.append(r"C:\Users\tbates\Python\shared")
@@ -232,8 +233,12 @@ class aerotech_PDF():
         self.start_path = 'O:/'  # Base path
         search_str = 'MA Flatness Test'  # Use the first 6 characters of the serial number
         self.folder_path = self.find_folder(self.start_path, search_str)
-        self.pdf_file_path = os.path.join(self.folder_path, 'Plots', f'{self.st_serial}-{self.axis}', folder)
+        
+        # Create a timestamped folder
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        self.pdf_file_path = os.path.join(self.folder_path, 'Plots', f'{self.st_serial}-{self.axis}', folder, timestamp)
         os.makedirs(self.pdf_file_path, exist_ok=True)
+        
         self.pdf_file_name = os.path.join(self.pdf_file_path, f'{self.st_serial}-{self.axis}{file_suffix}')
 
     def find_folder(self, base_path, search_str):
