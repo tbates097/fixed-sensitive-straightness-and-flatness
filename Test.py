@@ -116,7 +116,6 @@ class straightness_flatness():
 
         # Initialize the serial communication
         self.read_data = serial_com(self.dwell, self.text_widget, units=self.units)
-        print(self.read_data.USB_port)
 
         # Start the test
         self.test()

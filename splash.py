@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk
 import time
 import threading
+import sys
 
 def show_splash():
     splash = tk.Tk()
@@ -18,10 +19,11 @@ def show_splash():
 
     def close_splash():
         time.sleep(3)  # Simulate loading time
-        splash.destroy()
+        splash.quit()  # Use quit to exit the main loop
 
     threading.Thread(target=close_splash).start()
     splash.mainloop()
 
 if __name__ == "__main__":
     show_splash()
+    sys.exit()  # Ensure the script exits cleanly after the main loop
