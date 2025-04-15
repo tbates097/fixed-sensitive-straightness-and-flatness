@@ -11,6 +11,7 @@ import math
 import os
 from collections import deque
 import sys
+from datetime import datetime
 
 sys.path.append(r"K:\10. Released Software\Systems Manufacturing Support\Shared")
 #sys.path.append(r"C:\Users\tbates\Python\shared")
@@ -21,7 +22,7 @@ class data_and_cal:
     This script will import values from A1 to use to populate Aerotech Standard Cal and data files.
     """
 
-    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, oper, **kwargs):
+    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, oper, rounding, preload, **kwargs):
         self.test_type = test_type
         self.st_serial = st_serial
         self.current_date = current_date
@@ -32,6 +33,8 @@ class data_and_cal:
         self.for_pos_fbk = for_pos_fbk
         self.units = units
         self.oper = oper
+        self.rounding = rounding
+        self.preload = preload
     
         self.set_kwargs(kwargs)
 
@@ -73,8 +76,19 @@ class data_and_cal:
         self.start_path = 'O:/'  # Base path
         search_str = 'MA Flatness Test'  # Use the first 6 characters of the serial number
         self.folder_path = self.find_folder(self.start_path, search_str)
-        self.data_file_path = os.path.join(self.folder_path, 'TestData', f'{self.st_serial}-{self.axis}', folder)
+        
+        # Extract the parent folder (MA Flatness Test directory)
+        parent_folder = os.path.dirname(self.folder_path)
+        
+        # Create a new stage folder using stage_type under the parent folder
+        stage_folder = os.path.join(parent_folder, self.stage_type)
+        os.makedirs(stage_folder, exist_ok=True)
+        
+        # Create a timestamped folder - now using stage_folder instead of self.folder_path
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        self.data_file_path = os.path.join(stage_folder, 'TestData', f'{self.st_serial}-{self.axis}', folder, timestamp)
         os.makedirs(self.data_file_path, exist_ok=True)
+        
         self.data_file_name = os.path.join(self.data_file_path, f'{self.st_serial}-{self.axis}{file_suffix}')
     
     def write_file_header(self, f):
@@ -85,7 +99,7 @@ class data_and_cal:
             'LaserID : \n'
             f'StageLabel : {self.stage_type}\n'
             'Calibrated : 0\n'
-            'MasterStartPosition : \n'
+            f'Preload : {self.preload}\n'
             'ControllerVerison : Automation1\n'
             'Iterations : 1\n'
             'BiDirectional : 0\n'
@@ -128,9 +142,12 @@ class data_and_cal:
         combined_data = self.forward_data
         combined_fbk = self.for_pos_fbk
 
-        round_func = lambda x: round(float(x), 3) if self.units == 'deg' else round(float(x), 12)
-        combined_fbk = list(map(str, map(round_func, combined_fbk)))
-        combined_data = list(map(str, map(round_func, combined_data)))
+        # Position data (always in mm) - round to 1 decimal if step size is fractional, otherwise 0
+        pos_round = 1 if self.step_size % 1 != 0 else 0
+        combined_fbk = list(map(str, map(lambda x: round(float(x), pos_round), combined_fbk)))
+        
+        # Measurement data - use self.rounding which contains the correct value (3 or 6)
+        combined_data = list(map(str, map(lambda x: round(float(x), self.rounding), combined_data)))
 
         return combined_fbk, combined_data
     
