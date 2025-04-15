@@ -69,7 +69,7 @@ class straightness_flatness():
         Number of points to test
     """
 
-    def __init__(self, axis, step_size, travel, units, test_type, st_serial, comments, stage, op, text_widget, window, **kwargs):
+    def __init__(self, axis, step_size, travel, units, test_type, st_serial, comments, stage, op, text_widget, window, preload, **kwargs):
         """
         Initialize the class.
         """
@@ -84,6 +84,7 @@ class straightness_flatness():
         self.op = op
         self.text_widget = text_widget
         self.window = window
+        self.preload = preload
 
         # Set the rounding decimal based on the units
         self.rounding = 3 if self.units == 'mm' else 6
@@ -181,10 +182,10 @@ class straightness_flatness():
             
             self.current_date = datetime.now().strftime("%Y-%m-%d")
             self.current_time = datetime.now().strftime("%H:%M:%S")
-            data_file = data_and_cal(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.op, self.rounding, forward_data=self.raw_forward_data)
+            data_file = data_and_cal(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.op, self.rounding, self.preload, forward_data=self.raw_forward_data)
             data_file.basic_data_file()
 
-            pdf_file = aerotech_PDF(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.comments, self.travel, self.op, self.rounding, forward=self.detrended_data, pk_pk=self.peak_to_peak)
+            pdf_file = aerotech_PDF(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.comments, self.travel, self.op, self.rounding, self.preload, forward=self.detrended_data, pk_pk=self.peak_to_peak)
             pdf_file.planar_pdf()
 
             # Re-enable the run button in the UI

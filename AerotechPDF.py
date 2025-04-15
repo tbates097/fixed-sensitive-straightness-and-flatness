@@ -24,7 +24,7 @@ from Logger import TextLogger
 from AerotechFormat import AerotechFormat
 
 class aerotech_PDF():
-    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, comments, travel, oper, rounding, **kwargs):
+    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, comments, travel, oper, rounding, preload, **kwargs):
         self.test_type = test_type
         self.st_serial = st_serial
         self.current_date = current_date
@@ -38,6 +38,7 @@ class aerotech_PDF():
         self.travel = travel
         self.oper = oper
         self.rounding = rounding
+        self.preload = preload
         
         # Establish kwargs
         self.forward = kwargs.get('forward', None)
@@ -61,6 +62,7 @@ class aerotech_PDF():
         self.drive = kwargs.get('drive', None)
         self.start_pos = kwargs.get('start_pos', None)
 
+        self.preload_units = 'oz-in'
         # Window for error messageboxes
         self.root = tk.Tk()
         self.root.withdraw()
@@ -71,9 +73,12 @@ class aerotech_PDF():
         #plt.rcParams.update({'font.size': 10})
         fig, axes = AerotechFormat.makeTemplate(num_plots=1)
         ax_logo, ax1, ax3, ax4, ax5 = axes  # Unpack all axes
-        
+
+        if self.units == 'mm':
+            error_units = 'um'
+
         ax1.set_title(f'{self.test_type}', fontproperties=title_font)
-        ax1.set_ylabel(f'Accuracy ({self.units})', fontproperties=label_font)
+        ax1.set_ylabel(f'Accuracy ({error_units})', fontproperties=label_font)
         ax1.set_xlabel('Position (mm)', fontproperties=label_font)
        
         ax1.plot(self.for_pos_fbk, self.forward, '-b', label='Accuracy', marker='o')
@@ -90,13 +95,14 @@ class aerotech_PDF():
         font_size_ax5 = max(8, ax5_height * 40)
         
         #Results Text Box
-        ax3.text(0.02,.7, f'Accuracy: {round(self.pk_pk,3)} {self.units}', color = 'black', size=font_size_ax3)  
+        ax3.text(0.02,.7, f'Accuracy: {round(self.pk_pk,3)} {error_units}', color = 'black', size=font_size_ax3)  
         
         #Comments Text Box
         ax4.text(0.02, .7, 'Stage Serial Number: {}'.format(self.st_serial), color = 'black', size=font_size_ax4)
         ax4.text(0.02, .6, 'Stage: {}'.format(self.stage_type),color='black',size=font_size_ax4)
-        ax4.text(0.02, .5, 'Date: {} {}'.format(self.current_date,self.current_time), color = 'black', size=font_size_ax4)
-        ax4.text(0.02, .4, 'Operator: {}'.format(self.oper), color = 'black', size=font_size_ax4)
+        ax4.text(0.02, .5, 'Orientation: {}'.format(self.axis),color='black',size=font_size_ax4)
+        ax4.text(0.02, .4, 'Date: {} {}'.format(self.current_date,self.current_time), color = 'black', size=font_size_ax4)
+        ax4.text(0.02, .3, 'Operator: {}'.format(self.oper), color = 'black', size=font_size_ax4)
         ax4.text(0.02, .2, 'Comments: {}'.format(self.comments), color = 'black', size = 10, verticalalignment = 'top')
 
         #Test Conditions Text Box
@@ -104,6 +110,7 @@ class aerotech_PDF():
         ax5.text(.02, .7, 'Temperature: 23 {}C'.format(degree_sign), color = 'black', size=font_size_ax5)
         ax5.text(.02, .6, 'Step Size: {} {}'.format(round(self.step_size,6),self.units), color = 'black', size=font_size_ax5)
         ax5.text(.02, .5, 'Travel: {} {}'.format(round(self.travel,6), self.units), color = 'black', size=font_size_ax5)
+        ax5.text(0.02,.4, 'Preload: {} {}'.format(self.preload,self.preload_units),color='black',font=font_size_ax5)
 
         self.set_file_paths(str(self.test_type), f'_{self.test_type}.pdf')
 
@@ -121,6 +128,8 @@ class aerotech_PDF():
         for attr in ['pk_pk']:
             setattr(self, attr, float(getattr(self, attr)))
 
+        if self.units == 'mm':
+            error_units = 'um'
 
         #Center data about zero for plotting
         mean_forward = np.mean(self.forward)
@@ -152,11 +161,11 @@ class aerotech_PDF():
         fig.add_trace(accuracy_trace, row=1, col=1)
 
         fig.update_xaxes(title_text="Position (mm)", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
-        fig.update_yaxes(title_text=f"Accuracy ({self.units})", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
+        fig.update_yaxes(title_text=f"Accuracy ({error_units})", showline=True, linewidth=2, linecolor='black', ticks="outside", showgrid=False, zeroline=False, row=1, col=1)
         
         # Results Text Box
         results_text = ""
-        results_text = f'Accuracy: {round(self.pk_pk, self.rounding)} {self.units}'
+        results_text = f'Accuracy: {round(self.pk_pk, self.rounding)} {error_units}'
                     
         fig.add_trace(go.Table(
             header=dict(values=["Results"], align='left'),
@@ -166,6 +175,7 @@ class aerotech_PDF():
         comments = [
             ['Stage Serial Number', self.st_serial],
             ['Stage', self.stage_type],
+            ['Orientation', self.axis],
             ['Date', f'{self.current_date} {self.current_time}'],
             ['Operator', self.oper],
             ['Comments', self.comments]
@@ -183,7 +193,8 @@ class aerotech_PDF():
             ['Temperature', f'23 {degree_sign}C'],
             ['Calibration Status', pdf_cal],
             ['Step Size', f'{round(self.step_size, 6)} {self.units}'],
-            ['Travel', f'{round(self.travel, 6)} {self.units}']
+            ['Travel', f'{round(self.travel, 6)} {self.units}'],
+            ['Preload', f'{self.preload} {self.preload_units}']
         ]
         conditions_trace = go.Table(
             header=dict(values=["Condition", "Value"], align="left"),
@@ -235,9 +246,16 @@ class aerotech_PDF():
         search_str = 'MA Flatness Test'  # Use the first 6 characters of the serial number
         self.folder_path = self.find_folder(self.start_path, search_str)
         
-        # Create a timestamped folder
+        # Extract the parent folder (MA Flatness Test directory)
+        parent_folder = os.path.dirname(self.folder_path)
+        
+        # Create a new stage folder using stage_type under the parent folder
+        stage_folder = os.path.join(parent_folder, self.stage_type)
+        os.makedirs(stage_folder, exist_ok=True)
+        
+        # Create a timestamped folder - now using stage_folder instead of self.folder_path
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        self.pdf_file_path = os.path.join(self.folder_path, 'Plots', f'{self.st_serial}-{self.axis}', folder, timestamp)
+        self.pdf_file_path = os.path.join(stage_folder, 'Plots', f'{self.st_serial}-{self.axis}', folder, timestamp)
         os.makedirs(self.pdf_file_path, exist_ok=True)
         
         self.pdf_file_name = os.path.join(self.pdf_file_path, f'{self.st_serial}-{self.axis}{file_suffix}')

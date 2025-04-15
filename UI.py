@@ -244,7 +244,7 @@ def UI():
     
     # Configure columns and rows with more space
     input_frame.columnconfigure([0, 1, 2, 3], weight=1, minsize=850 / 4, uniform='column')
-    input_frame.rowconfigure([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], weight=1, minsize=35)  # Reduced minsize from 40
+    input_frame.rowconfigure([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], weight=1, minsize=35)  # Reduced minsize from 40
 
     # Define row indices as attributes of input_frame
     input_frame.h1_row = 0        # First separator
@@ -256,18 +256,19 @@ def UI():
     input_frame.travel_row = 6    # Total Travel
     input_frame.step_row = 7      # Step Size
     input_frame.units_row = 8     # Units
-    input_frame.h3_row = 9        # Third separator
-    input_frame.doc_label_row = 10  # "DOCUMENTATION" header
-    input_frame.job_row = 11      # Stage Serial Number
-    input_frame.stage_row = 12    # Stage Part Number
-    input_frame.op_row = 13       # Operator
-    input_frame.comm_row = 14     # Comments
-    input_frame.h4_row = 15       # Fourth separator
-    input_frame.run_row = 16      # Run/Import buttons
-    input_frame.out_row = 17      # Output area
+    input_frame.preload_row = 9   # Preload
+    input_frame.h3_row = 10       # Third separator
+    input_frame.doc_label_row = 11  # "DOCUMENTATION" header
+    input_frame.job_row = 12      # Stage Serial Number
+    input_frame.stage_row = 13    # Stage Part Number
+    input_frame.op_row = 14       # Operator
+    input_frame.comm_row = 15     # Comments
+    input_frame.h4_row = 16       # Fourth separator
+    input_frame.run_row = 17      # Run/Import buttons
+    input_frame.out_row = 18      # Output area
 
     # Configure rows with proper spacing
-    input_frame.rowconfigure(list(range(18)), weight=1, minsize=35)
+    input_frame.rowconfigure(list(range(19)), weight=1, minsize=35)
     input_frame.rowconfigure(input_frame.out_row, minsize=4)
 
     # Create horizontal separators with modern styling
@@ -286,6 +287,7 @@ def UI():
     axis_value = stored_data.get("axis_name", "X")
     travel_value = stored_data.get("travel", 360)
     step_value = stored_data.get("step_size", 15)
+    preload_value = stored_data.get("preload", "0")
     st_serial_value = stored_data.get("stage_serial_number", '"Stage Serial Number"')
     op_value = stored_data.get("operator", '"Your Initials"')
     stage_value = stored_data.get("part_number", '"Part Number"')
@@ -350,6 +352,7 @@ def UI():
             comments = str(var_comm.get())
             stage = str(var_stage.get())
             op = str(var_op.get())
+            preload = int(var_preload.get())
             
             # Initialize plot
             plot_manager.setup_plot(axis)
@@ -357,7 +360,7 @@ def UI():
             # Run the test
             sf_test = straightness_flatness(
                 axis, step_size, travel, units, test_type, st_serial, 
-                comments, stage, op, txt_outStr, window
+                comments, stage, op, txt_outStr, window, preload
             )
             
             # Set up data callback
@@ -392,6 +395,7 @@ def UI():
                 "travel": var_travel.get(),
                 "step_size": var_step.get(),
                 "units": units,
+                "preload": var_preload.get(),
                 "stage_serial_number": var_st_serial.get(),
                 "operator": var_op.get(),
                 "part_number": var_stage.get(),
@@ -610,6 +614,14 @@ def UI():
         style='Modern.TMenubutton'
     )
     unit_menu.grid(row=input_frame.units_row, column=1, padx=5, pady=5, sticky='ew')
+    
+    # Preload Input with modern styling
+    lbl_preload = tk.Label(input_frame, text="Preload", **main_label_style)
+    lbl_preload.grid(row=input_frame.preload_row, column=0, padx=5, pady=5, sticky='w')
+    
+    var_preload = tk.StringVar(value=preload_value)
+    ent_preload = ttk.Entry(input_frame, textvariable=var_preload, style='Modern.TEntry')
+    ent_preload.grid(row=input_frame.preload_row, column=1, padx=5, pady=5, sticky='ew')
     
     # Documentation fields with modern styling
     lbl_st_serial = tk.Label(input_frame, text="Stage Serial Number", **main_label_style)

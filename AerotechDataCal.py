@@ -22,7 +22,7 @@ class data_and_cal:
     This script will import values from A1 to use to populate Aerotech Standard Cal and data files.
     """
 
-    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, oper, rounding, **kwargs):
+    def __init__(self, test_type, st_serial, current_date, current_time, axis, stage_type, step_size, for_pos_fbk, units, oper, rounding, preload, **kwargs):
         self.test_type = test_type
         self.st_serial = st_serial
         self.current_date = current_date
@@ -34,6 +34,7 @@ class data_and_cal:
         self.units = units
         self.oper = oper
         self.rounding = rounding
+        self.preload = preload
     
         self.set_kwargs(kwargs)
 
@@ -76,9 +77,16 @@ class data_and_cal:
         search_str = 'MA Flatness Test'  # Use the first 6 characters of the serial number
         self.folder_path = self.find_folder(self.start_path, search_str)
         
-        # Create a timestamped folder
+        # Extract the parent folder (MA Flatness Test directory)
+        parent_folder = os.path.dirname(self.folder_path)
+        
+        # Create a new stage folder using stage_type under the parent folder
+        stage_folder = os.path.join(parent_folder, self.stage_type)
+        os.makedirs(stage_folder, exist_ok=True)
+        
+        # Create a timestamped folder - now using stage_folder instead of self.folder_path
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        self.data_file_path = os.path.join(self.folder_path, 'TestData', f'{self.st_serial}-{self.axis}', folder, timestamp)
+        self.data_file_path = os.path.join(stage_folder, 'TestData', f'{self.st_serial}-{self.axis}', folder, timestamp)
         os.makedirs(self.data_file_path, exist_ok=True)
         
         self.data_file_name = os.path.join(self.data_file_path, f'{self.st_serial}-{self.axis}{file_suffix}')
@@ -91,7 +99,7 @@ class data_and_cal:
             'LaserID : \n'
             f'StageLabel : {self.stage_type}\n'
             'Calibrated : 0\n'
-            'MasterStartPosition : \n'
+            f'Preload : {self.preload}\n'
             'ControllerVerison : Automation1\n'
             'Iterations : 1\n'
             'BiDirectional : 0\n'
