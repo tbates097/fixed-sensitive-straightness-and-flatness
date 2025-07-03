@@ -9,6 +9,7 @@ import os
 import numpy as np
 import tkinter as tk
 import math
+import base64
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import matplotlib.pyplot as plt
@@ -110,7 +111,7 @@ class aerotech_PDF():
         ax5.text(.02, .7, 'Temperature: 23 {}C'.format(degree_sign), color = 'black', size=font_size_ax5)
         ax5.text(.02, .6, 'Step Size: {} {}'.format(round(self.step_size,6),self.units), color = 'black', size=font_size_ax5)
         ax5.text(.02, .5, 'Travel: {} {}'.format(round(self.travel,6), self.units), color = 'black', size=font_size_ax5)
-        ax5.text(0.02,.4, 'Preload: {} {}'.format(self.preload,self.preload_units),color='black',font=font_size_ax5)
+        ax5.text(0.02,.4, 'Preload: {} {}'.format(self.preload,self.preload_units),color='black', size=font_size_ax5)
 
         self.set_file_paths(str(self.test_type), f'_{self.test_type}.pdf')
 
@@ -143,17 +144,6 @@ class aerotech_PDF():
             vertical_spacing=0.1,
             specs=[[{"type": "scatter", "colspan": 3}, None, None],
                    [{"type": "table"}, {"type": "table"}, {"type": "table"}]]
-        )
-        
-        # Add image
-        fig.add_layout_image(
-            dict(
-                source="AerotechLogo.png",
-                xref="paper", yref="paper",
-                x=0.2, y=0.4,
-                sizex=0.2, sizey=0.2,
-                xanchor="center", yanchor="top"
-            )
         )
 
         # Accuracy plot
@@ -242,61 +232,40 @@ class aerotech_PDF():
         self.reset_data()
 
     def set_file_paths(self, folder, file_suffix):
-        self.start_path = 'O:/'  # Base path
-        search_str = 'MA Flatness Test'  # Use the first 6 characters of the serial number
-        self.folder_path = self.find_folder(self.start_path, search_str)
-        
-        # Extract the parent folder (MA Flatness Test directory)
-        parent_folder = os.path.dirname(self.folder_path)
-        
-        # Create a new stage folder using stage_type under the parent folder
-        stage_folder = os.path.join(parent_folder, self.stage_type)
-        os.makedirs(stage_folder, exist_ok=True)
-        
-        # Create a timestamped folder - now using stage_folder instead of self.folder_path
+        self.start_path = 'O:/'
+        search_str = 'MA Flatness Test'
+        base_folder = self.find_folder(self.start_path, search_str)
+        if base_folder is None:
+            raise FileNotFoundError("MA Flatness Test folder not found on O:/")
+
+        # Build the path: MA Flatness Test / stage_type / st_serial / test_type / Plots / timestamp
+        serial_folder = os.path.join(base_folder, self.stage_type, self.st_serial, self.test_type)
+        plots_folder = os.path.join(serial_folder, 'Plots')
+        os.makedirs(plots_folder, exist_ok=True)
+
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        self.pdf_file_path = os.path.join(stage_folder, 'Plots', f'{self.st_serial}-{self.axis}', folder, timestamp)
+        self.pdf_file_path = os.path.join(plots_folder, timestamp)
         os.makedirs(self.pdf_file_path, exist_ok=True)
-        
+
         self.pdf_file_name = os.path.join(self.pdf_file_path, f'{self.st_serial}-{self.axis}{file_suffix}')
 
     def find_folder(self, base_path, search_str):
         try:
-            # Use a queue for breadth-first search
             queue = deque([base_path])
-            
             while queue:
                 current_path = queue.popleft()
-                
                 try:
                     with os.scandir(current_path) as it:
                         for entry in it:
-                            if entry.is_dir():  # Check if the entry is a directory
-                                # Check if the search string is in the directory name
+                            if entry.is_dir():
                                 if search_str in entry.name:
-                                    # Create new folder with serial number
-                                    serial_folder = os.path.join(entry.path, self.st_serial)
-                                    if not os.path.exists(serial_folder):
-                                        os.makedirs(serial_folder)
-                                    return serial_folder  # Return the new folder path instead
-                                
-                                # Add subdirectory to the queue for later checking
+                                    return entry.path  # Return the found folder path
                                 queue.append(entry.path)
-                
-                except PermissionError as e:
-                    print(f"PermissionError accessing {current_path}: {e}")
+                except Exception:
                     continue
-                except FileNotFoundError as e:
-                    print(f"FileNotFoundError: {e}")
-                    continue
-                except Exception as e:
-                    print(f"An unexpected error occurred at {current_path}: {e}")
-                    continue
-
-        except Exception as e:
-            print(f"An error occurred in the main function: {e}")
-
-        return None  # Return None if the folder isn't found
+        except Exception:
+            pass
+        return None
     
     def reset_data(self):
         """

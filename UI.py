@@ -511,16 +511,19 @@ def UI():
             comments = str(var_comm.get())
             stage = str(var_stage.get())
             op = str(var_op.get())
-            
+            preload = int(var_preload.get())
+
             # Initialize serial handler
             serial_handler = serial_com(2, txt_outStr, units=units)
             
             # Run the test
             sf_test = straightness_flatness(
                 axis, step_size, travel, units, test_type, st_serial, 
-                comments, stage, op, txt_outStr, window
+                comments, stage, op, txt_outStr, window, preload
             )
-            sf_test.setup_test()
+            
+            # Start the test with the callback
+            sf_test.import_and_plot_data()
             
         except Exception as e:
             messagebox.showerror("Error", f"Failed to import data: {str(e)}")

@@ -73,23 +73,22 @@ class data_and_cal:
             self.write_data_to_file(f, combined_fbk, combined_data)
 
     def set_file_paths(self, folder, file_suffix):
-        self.start_path = 'O:/'  # Base path
-        search_str = 'MA Flatness Test'  # Use the first 6 characters of the serial number
-        self.folder_path = self.find_folder(self.start_path, search_str)
-        
-        # Extract the parent folder (MA Flatness Test directory)
-        parent_folder = os.path.dirname(self.folder_path)
-        
-        # Create a new stage folder using stage_type under the parent folder
-        stage_folder = os.path.join(parent_folder, self.stage_type)
-        os.makedirs(stage_folder, exist_ok=True)
-        
-        # Create a timestamped folder - now using stage_folder instead of self.folder_path
+        self.start_path = 'O:/'
+        search_str = 'MA Flatness Test'
+        base_folder = self.find_folder(self.start_path, search_str)
+        if base_folder is None:
+            raise FileNotFoundError("MA Flatness Test folder not found on O:/")
+
+        # Build the path: MA Flatness Test / stage_type / st_serial / test_type / Test Data / timestamp
+        serial_folder = os.path.join(base_folder, self.stage_type, self.st_serial, self.test_type)
+        test_data_folder = os.path.join(serial_folder, 'Test Data')
+        os.makedirs(test_data_folder, exist_ok=True)
+
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        self.data_file_path = os.path.join(stage_folder, 'TestData', f'{self.st_serial}-{self.axis}', folder, timestamp)
-        os.makedirs(self.data_file_path, exist_ok=True)
-        
-        self.data_file_name = os.path.join(self.data_file_path, f'{self.st_serial}-{self.axis}{file_suffix}')
+        self.pdf_file_path = os.path.join(test_data_folder, timestamp)
+        os.makedirs(self.pdf_file_path, exist_ok=True)
+
+        self.data_file_name = os.path.join(self.pdf_file_path, f'{self.st_serial}-{self.axis}{file_suffix}')
     
     def write_file_header(self, f):
         f.write(
@@ -157,38 +156,18 @@ class data_and_cal:
 
     def find_folder(self, base_path, search_str):
         try:
-            # Use a queue for breadth-first search
             queue = deque([base_path])
-            
             while queue:
                 current_path = queue.popleft()
-                
                 try:
                     with os.scandir(current_path) as it:
                         for entry in it:
-                            if entry.is_dir():  # Check if the entry is a directory
-                                # Check if the search string is in the directory name
+                            if entry.is_dir():
                                 if search_str in entry.name:
-                                    # Create new folder with serial number
-                                    serial_folder = os.path.join(entry.path, self.st_serial)
-                                    if not os.path.exists(serial_folder):
-                                        os.makedirs(serial_folder)
-                                    return serial_folder  # Return the new folder path instead
-                                
-                                # Add subdirectory to the queue for later checking
+                                    return entry.path  # Return the found folder path
                                 queue.append(entry.path)
-                
-                except PermissionError as e:
-                    print(f"PermissionError accessing {current_path}: {e}")
+                except Exception:
                     continue
-                except FileNotFoundError as e:
-                    print(f"FileNotFoundError: {e}")
-                    continue
-                except Exception as e:
-                    print(f"An unexpected error occurred at {current_path}: {e}")
-                    continue
-
-        except Exception as e:
-            print(f"An error occurred in the main function: {e}")
-
-        return None  # Return None if the folder isn't found
+        except Exception:
+            pass
+        return None

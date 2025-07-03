@@ -2,6 +2,7 @@ import serial
 import time 
 from datetime import datetime
 import tkinter as tk
+import tkinter.filedialog
 from tkinter import messagebox, simpledialog, ttk, Toplevel, font
 import threading
 from collections import deque
@@ -199,6 +200,66 @@ class straightness_flatness():
             # Re-enable the run button if test is cancelled
             self.window.after(0, lambda: self.window.nametowidget('.!frame.!button').config(state=tk.NORMAL))
             return
+
+    def import_and_plot_data(self, plot_callback=None):
+        """
+        Prompts the user to select a .dat file, parses it, processes the data,
+        and generates the plot and PDF report.
+        """
+        # Prompt user to select a .dat file
+        file_path = tkinter.filedialog.askopenfilename(
+            title="Select .dat file",
+            filetypes=[("DAT files", "*.dat"), ("All files", "*.*")]
+        )
+        if not file_path:
+            return  # User cancelled
+
+        # Parse the .dat file
+        positions = []
+        measurements = []
+        with open(file_path, 'r') as f:
+            lines = f.readlines()
+            data_section = False
+            for line in lines:
+                if line.strip() == ":START":
+                    data_section = True
+                    continue
+                if data_section:
+                    if not line.strip():
+                        continue
+                    parts = line.strip().split()
+                    if len(parts) >= 2:
+                        try:
+                            positions.append(float(parts[0]))
+                            measurements.append(float(parts[1]))
+                        except ValueError:
+                            continue  # Skip lines that can't be parsed
+
+        if not positions or not measurements:
+            messagebox.showerror("Import Error", "No valid data found in the selected file.")
+            return
+
+        # Store data in class attributes
+        self.raw_pos = positions
+        self.raw_forward_data = measurements
+
+        # Detrend data
+        self.detrended_data = self.detrend_data(self.raw_forward_data, is_final=True)
+
+        # Plot using callback if provided
+        if plot_callback:
+            plot_callback(self.raw_pos, self.raw_forward_data, self.detrended_data)
+
+        # Generate PDF report
+        self.current_date = datetime.now().strftime("%Y-%m-%d")
+        self.current_time = datetime.now().strftime("%H:%M:%S")
+        data_file = data_and_cal(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.op, self.rounding, self.preload, forward_data=self.raw_forward_data)
+        data_file.basic_data_file()
+        pdf_file = aerotech_PDF(self.test_type, self.st_serial, self.current_date, self.current_time, self.axis, self.stage, self.step_size, self.raw_pos, self.units, self.comments, self.travel, self.op, self.rounding, self.preload, forward=self.detrended_data, pk_pk=max(self.detrended_data) - min(self.detrended_data))
+        pdf_file.planar_pdf()
+
+        messagebox.showinfo('Success', 'Plots have been generated!')
+
     def update_position_feedback(self):
         """
         Update the position feedback by appending the next position
